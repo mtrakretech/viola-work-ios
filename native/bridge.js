@@ -5,6 +5,17 @@
   var P = function () { return (window.Capacitor && window.Capacitor.Plugins) || {}; };
   var nid = 1;
 
+  // ---------- Report as an installed (standalone) app, like a Home Screen web app ----------
+  try { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); } catch (e) {}
+  var mm = window.matchMedia && window.matchMedia.bind(window);
+  if (mm) window.matchMedia = function (q) {
+    var r = mm(q);
+    if (/display-mode\s*:\s*(standalone|fullscreen)/i.test(q)) {
+      try { Object.defineProperty(r, 'matches', { value: true, configurable: true }); } catch (e) {}
+    }
+    return r;
+  };
+
   // ---------- Web Push polyfill: serviceWorker.pushManager -> APNs ----------
   // The site's DeviceAlerts flow works unchanged: it gets a subscription whose endpoint is
   // https://apns.violakrd.app/<device-token>; the Laravel backend sends those via APNs.
