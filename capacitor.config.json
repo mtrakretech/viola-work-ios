@@ -1,0 +1,29 @@
+{
+  "appId": "com.violakrd.workspace",
+  "appName": "Viola Workspace",
+  "webDir": "www",
+  "server": {
+    "url": "https://workspace.violakrd.com",
+    "cleartext": false,
+    "allowNavigation": ["workspace.violakrd.com", "*.violakrd.com"],
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b0b0b",
+    "limitsNavigationsToAppBoundDomains": false,
+    "scrollEnabled": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#0b0b0b",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "overlaysWebView": false,
+      "backgroundColor": "#0b0b0b"
+    }
+  }
+}
