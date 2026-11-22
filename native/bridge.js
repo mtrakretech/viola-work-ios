@@ -5,6 +5,78 @@
   var P = function () { return (window.Capacitor && window.Capacitor.Plugins) || {}; };
   var nid = 1;
 
+  // ---------- Web Push polyfill: serviceWorker.pushManager -> APNs ----------
+  // The site's DeviceAlerts flow works unchanged: it gets a subscription whose endpoint is
+  // https://apns.violakrd.app/<device-token>; the Laravel backend sends those via APNs.
+  var LS = window.localStorage;
+  function b64url(bytes) {
+    var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function fromB64url(str) {
+    var s = atob(str.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a;
+  }
+  function fakeKeys() {
+    var k = LS.getItem('viola-apns-keys');
+    if (k) return JSON.parse(k);
+    var p = new Uint8Array(65), a = new Uint8Array(16);
+    crypto.getRandomValues(p); crypto.getRandomValues(a); p[0] = 4;
+    k = { p256dh: b64url(p), auth: b64url(a) };
+    LS.setItem('viola-apns-keys', JSON.stringify(k)); return k;
+  }
+  function makeSub(token) {
+    var keys = fakeKeys(), endpoint = 'https://apns.violakrd.app/' + token;
+    return {
+      endpoint: endpoint, expirationTime: null, options: { userVisibleOnly: true },
+      getKey: function (n) { return keys[n] ? fromB64url(keys[n]).buffer : null; },
+      toJSON: function () { return { endpoint: endpoint, expirationTime: null, keys: keys }; },
+      unsubscribe: async function () { LS.removeItem('viola-apns-on'); return true; }
+    };
+  }
+  function getToken() {
+    if (window.violaPushToken) return Promise.resolve(window.violaPushToken);
+    return new Promise(function (res, rej) {
+      var PN = P().PushNotifications, done = false;
+      if (!PN) return rej(new Error('Push is not available'));
+      var t = setTimeout(function () { if (!done) rej(new Error('Could not register this iPhone for alerts. Try again.')); }, 20000);
+      window.addEventListener('viola-push-token', function (e) { done = true; clearTimeout(t); res(e.detail); }, { once: true });
+      PN.register();
+    });
+  }
+  var pushManager = {
+    getSubscription: async function () {
+      var tok = window.violaPushToken || LS.getItem('viola-apns-token');
+      return (tok && LS.getItem('viola-apns-on') && NativeNotification.permission === 'granted') ? makeSub(tok) : null;
+    },
+    subscribe: async function () {
+      var r = await NativeNotification.requestPermission();
+      if (r !== 'granted') { var e = new Error('Notifications are not allowed'); e.name = 'NotAllowedError'; throw e; }
+      var tok = await getToken();
+      LS.setItem('viola-apns-token', tok); LS.setItem('viola-apns-on', '1');
+      return makeSub(tok);
+    },
+    permissionState: async function () { return NativeNotification.permission === 'default' ? 'prompt' : NativeNotification.permission; }
+  };
+  var registration = {
+    scope: location.origin + '/', active: { state: 'activated' }, installing: null, waiting: null,
+    pushManager: pushManager,
+    showNotification: async function (title, opts) { new NativeNotification(title, opts); },
+    getNotifications: async function () { return []; },
+    update: async function () {}, unregister: async function () { return true; },
+    addEventListener: function () {}, removeEventListener: function () {}
+  };
+  var swc = {
+    controller: null, ready: Promise.resolve(registration),
+    register: async function () { return registration; },
+    getRegistration: async function () { return registration; },
+    getRegistrations: async function () { return [registration]; },
+    addEventListener: function () {}, removeEventListener: function () {}, startMessages: function () {}
+  };
+  try { Object.defineProperty(navigator, 'serviceWorker', { value: swc, configurable: true }); } catch (e) {}
+  if (!window.PushManager) window.PushManager = function () {};
+  if (!window.PushManager.supportedContentEncodings) window.PushManager.supportedContentEncodings = ['aes128gcm'];
+
   // ---------- Notifications: Web Notification API -> native ----------
   function NativeNotification(title, opts) {
     opts = opts || {};
@@ -13,7 +85,8 @@
     this.title = title; this.body = opts.body;
     this.close = function () {};
   }
-  NativeNotification.permission = 'default';
+  NativeNotification.permission = LS.getItem('viola-notif-perm') || 'default';
+  function setPerm(p) { NativeNotification.permission = p; LS.setItem('viola-notif-perm', p); }
   NativeNotification.requestPermission = async function (cb) {
     var r = 'denied';
     try {
@@ -21,9 +94,8 @@
       var s = PN ? await PN.requestPermissions() : await LN.requestPermissions();
       if (LN) await LN.requestPermissions();
       r = (s.receive || s.display) === 'granted' ? 'granted' : 'denied';
-      if (r === 'granted' && PN) await PN.register();
     } catch (e) {}
-    NativeNotification.permission = r;
+    setPerm(r);
     if (typeof cb === 'function') cb(r);
     return r;
   };
@@ -35,6 +107,7 @@
     if (!PN) return;
     PN.addListener('registration', function (t) {
       window.violaPushToken = t.value;
+      LS.setItem('viola-apns-token', t.value);
       window.dispatchEvent(new CustomEvent('viola-push-token', { detail: t.value }));
     });
     PN.addListener('pushNotificationActionPerformed', function (a) {
@@ -42,7 +115,7 @@
       if (url) location.href = url;
     });
     PN.checkPermissions().then(function (s) {
-      NativeNotification.permission = s.receive === 'granted' ? 'granted' : (s.receive === 'denied' ? 'denied' : 'default');
+      setPerm(s.receive === 'granted' ? 'granted' : (s.receive === 'denied' ? 'denied' : 'default'));
       if (s.receive === 'granted') PN.register();
     });
   }

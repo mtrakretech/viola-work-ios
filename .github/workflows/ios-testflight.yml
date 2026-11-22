@@ -43,6 +43,7 @@ jobs:
           PBX=ios/App/App.xcodeproj/project.pbxproj
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/g" $PBX
           sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = 1.0.0;/g" $PBX
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [^;]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" $PBX
           grep -m2 PRODUCT_BUNDLE_IDENTIFIER $PBX
           P=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
@@ -51,6 +52,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'Used when recording media in your workspace.'" $P || true
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'Used to save downloaded images to your Photos.'" $P || true
           /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'Used to share your location with your workspace when you choose to.'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string 'Used to share your location with your workspace when you choose to.'" $P || true
           /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" $P || true
           /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $P || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" $P || true

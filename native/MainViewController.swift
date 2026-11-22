@@ -4,12 +4,19 @@ import Capacitor
 
 /// Bridge view controller that injects bridge.js (notifications, location, downloads) into every page.
 class MainViewController: CAPBridgeViewController {
+    // Add the script to the configuration before the web view exists, so the very first page gets it.
+    override open func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let config = super.webViewConfiguration(for: instanceConfiguration)
+        if let url = Bundle.main.url(forResource: "bridge", withExtension: "js"),
+           let js = try? String(contentsOf: url, encoding: .utf8) {
+            config.userContentController.addUserScript(
+                WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        return config
+    }
+
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
-        guard let url = Bundle.main.url(forResource: "bridge", withExtension: "js"),
-              let js = try? String(contentsOf: url, encoding: .utf8) else { return }
-        let script = WKUserScript(source: js, injectionTime: .atDocumentEnd, forMainFrameOnly: true)
-        webView?.configuration.userContentController.addUserScript(script)
         webView?.allowsBackForwardNavigationGestures = true
     }
 }

@@ -15,6 +15,9 @@
     "scrollEnabled": true
   },
   "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
     "SplashScreen": {
       "launchShowDuration": 800,
       "backgroundColor": "#0b0b0b",
