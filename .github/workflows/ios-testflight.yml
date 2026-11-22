@@ -33,6 +33,11 @@ jobs:
           npx capacitor-assets generate --ios --iconBackgroundColor '#0b0b0b' --splashBackgroundColor '#0b0b0b'
           npx cap sync ios
 
+      - name: Add native bridge (notifications, location, downloads)
+        run: |
+          gem list -i xcodeproj || sudo gem install xcodeproj --no-document
+          ruby scripts/patch_ios.rb
+
       - name: Patch Info.plist
         run: |
           PBX=ios/App/App.xcodeproj/project.pbxproj
@@ -44,6 +49,12 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Used to upload photos to your workspace.'" $P || true
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'Used to upload images to your workspace.'" $P || true
           /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string 'Used when recording media in your workspace.'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'Used to save downloaded images to your Photos.'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string 'Used to share your location with your workspace when you choose to.'" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" $P || true
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" $P || true
+          /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes: string remote-notification" $P || true
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Viola Workspace'" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Viola Workspace'" $P
 
       - name: Write App Store Connect API key
