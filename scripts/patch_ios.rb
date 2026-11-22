@@ -4,18 +4,21 @@ require 'fileutils'
 
 app_dir = 'ios/App/App'
 FileUtils.cp('native/MainViewController.swift', app_dir)
-FileUtils.cp('native/bridge.js', app_dir)
 FileUtils.cp('native/App.entitlements', app_dir)
+
+# Compile bridge.js into the binary so it can never be missing from the bundle.
+js = File.read('native/bridge.js')
+abort 'bridge.js contains a raw-string terminator' if js.include?('"""#')
+File.write("#{app_dir}/BridgeScript.swift", "// Generated from native/bridge.js\nlet violaBridgeJS = #\"\"\"\n#{js}\n\"\"\"#\n")
 
 project = Xcodeproj::Project.open('ios/App/App.xcodeproj')
 target = project.targets.find { |t| t.name == 'App' }
 group = project.main_group['App']
 
-swift = group.files.find { |f| f.path == 'MainViewController.swift' } || group.new_file('MainViewController.swift')
-target.add_file_references([swift]) unless target.source_build_phase.files_references.include?(swift)
-
-js = group.files.find { |f| f.path == 'bridge.js' } || group.new_file('bridge.js')
-target.add_resources([js]) unless target.resources_build_phase.files_references.include?(js)
+%w[MainViewController.swift BridgeScript.swift].each do |name|
+  ref = group.files.find { |f| f.path == name } || group.new_file(name)
+  target.add_file_references([ref]) unless target.source_build_phase.files_references.include?(ref)
+end
 
 group.files.find { |f| f.path == 'App.entitlements' } || group.new_file('App.entitlements')
 target.build_configurations.each do |c|
@@ -28,4 +31,7 @@ s = File.read(sb)
 s.gsub!(/customClass="CAPBridgeViewController"\s+customModule="Capacitor"/,
         'customClass="MainViewController" customModule="App" customModuleProvider="target"')
 File.write(sb, s)
-puts "patched: #{s.include?('MainViewController') ? 'storyboard OK' : 'STORYBOARD NOT PATCHED'}"
+abort 'STORYBOARD NOT PATCHED' unless s.include?('customClass="MainViewController"')
+srcs = target.source_build_phase.files_references.map(&:path)
+abort "sources missing: #{srcs}" unless (%w[MainViewController.swift BridgeScript.swift] - srcs).empty?
+puts "patched OK: storyboard + #{srcs.grep(/Main|Bridge/).join(', ')}"

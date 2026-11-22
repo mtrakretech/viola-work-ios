@@ -10,7 +10,11 @@ src = Image.open("viola-logo.png").convert("RGBA")
 side = max(src.size)
 sq = Image.new("RGBA", (side, side), BG + (255,))
 sq.alpha_composite(src, ((side - src.width) // 2, (side - src.height) // 2))
-icon = sq.convert("RGB").resize((1024, 1024), Image.LANCZOS)
+# Logo at ~62% of the icon so it sits inside iOS's rounded corners with breathing room.
+icon = Image.new("RGB", (1024, 1024), BG)
+inner = 636
+logo = sq.convert("RGB").resize((inner, inner), Image.LANCZOS)
+icon.paste(logo, ((1024 - inner) // 2, (1024 - inner) // 2))
 icon.save("assets/icon.png")
 
 # Splash: logo at ~30% width on the dark background.

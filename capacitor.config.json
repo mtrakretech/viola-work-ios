@@ -8,6 +8,7 @@
     "allowNavigation": ["workspace.violakrd.com", "*.violakrd.com"],
     "errorPath": "offline.html"
   },
+  "appendUserAgent": "ViolaWorkspaceApp/1.0",
   "ios": {
     "contentInset": "never",
     "backgroundColor": "#0b0b0b",

@@ -57,7 +57,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $P || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" $P || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes: string remote-notification" $P || true
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Viola Workspace'" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Viola Workspace'" $P
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Workspace'" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Workspace'" $P
 
       - name: Write App Store Connect API key
         env:
