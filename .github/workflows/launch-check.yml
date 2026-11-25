@@ -3,6 +3,9 @@ name: Launch screen check (simulator screenshots)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   check:
     runs-on: macos-15
@@ -52,6 +55,7 @@ jobs:
             # Block network so the launch screen stays visible (web view shows offline page).
             xcrun simctl launch $UDID com.violakrd.workspace
             sleep 0.3; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-launch.png"
+            sleep 0.4; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-launch2.png"
             sleep 6; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-after.png"
             xcrun simctl shutdown $UDID
           done
@@ -60,3 +64,9 @@ jobs:
         with:
           name: launch-shots
           path: shots
+      - name: Publish screenshots to branch launch-shots
+        run: |
+          cd shots
+          git init -q && git checkout -q -b launch-shots
+          git add . && git -c user.name=ci -c user.email=ci@local commit -qm "shots ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" launch-shots
