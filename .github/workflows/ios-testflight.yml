@@ -59,6 +59,8 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $P || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" $P || true
           /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes: string remote-notification" $P || true
+          # The app is designed dark: keep launch screen, splash and status bar identical in Light and Dark mode.
+          /usr/libexec/PlistBuddy -c "Add :UIUserInterfaceStyle string Dark" $P || /usr/libexec/PlistBuddy -c "Set :UIUserInterfaceStyle Dark" $P
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Viola'" $P || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Viola'" $P
 
       - name: Write App Store Connect API key
