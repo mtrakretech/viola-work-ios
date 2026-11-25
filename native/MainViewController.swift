@@ -41,9 +41,18 @@ class MainViewController: CAPBridgeViewController {
         splash = cover
         // Hide when the first page finishes loading (or after 10 s at most).
         loadObservation = webView?.observe(\.isLoading, options: [.new]) { [weak self] wv, _ in
-            if !wv.isLoading { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self?.hideSplash() } }
+            guard !wv.isLoading else { return }
+            // Keep the logo over Hostinger's "Checking your browser" interstitial; hide on the real page.
+            wv.evaluateJavaScript("document.body ? document.body.innerText.indexOf('Checking your browser') === -1 : false") { result, _ in
+                if (result as? Bool) == true {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self?.hideSplash() }
+                }
+            }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.hideSplash() }
+        if webView?.isLoading == false {   // page already finished before the cover appeared
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in self?.hideSplash() }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in self?.hideSplash() }
     }
 
     private func hideSplash() {
