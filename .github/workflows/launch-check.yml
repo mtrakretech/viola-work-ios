@@ -32,8 +32,6 @@ jobs:
         run: |
           ls -la ios/App/App/Base.lproj ios/App/App/Assets.xcassets ios/App/App/Assets.xcassets/*.imageset
           grep -n "UILaunch" ios/App/App/Info.plist || true
-      - name: Test-only - show LaunchScreen as the main UI so it can be photographed
-        run: /usr/libexec/PlistBuddy -c "Set :UIMainStoryboardFile LaunchScreen" ios/App/App/Info.plist
       - name: Build for simulator
         run: |
           cd ios/App
@@ -56,8 +54,8 @@ jobs:
             xcrun simctl install $UDID "$APP"
             # Block network so the launch screen stays visible (web view shows offline page).
             xcrun simctl launch $UDID com.violakrd.workspace
-            sleep 0.3; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-launch.png"
-            sleep 0.4; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-launch2.png"
+            sleep 1.0; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-launch.png"
+            sleep 0.8; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-launch2.png"
             sleep 4; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-after.png"
             xcrun simctl shutdown $UDID
           done

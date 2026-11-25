@@ -6,6 +6,49 @@ import Capacitor
 /// The JS source is compiled into the binary (BridgeScript.swift, generated from native/bridge.js).
 class MainViewController: CAPBridgeViewController {
     private var injected = false
+    private var splash: UIView?
+    private var loadObservation: NSKeyValueObservation?
+
+    /// In-app splash: same centred logo as the launch screen, shown until the dashboard has loaded.
+    /// Independent of iOS's cached launch-screen snapshot, so the logo always appears.
+    private func showSplash() {
+        guard splash == nil else { return }
+        let cover = UIView()
+        cover.backgroundColor = UIColor(red: 11/255, green: 11/255, blue: 11/255, alpha: 1)
+        cover.translatesAutoresizingMaskIntoConstraints = false
+        let logo = UIImageView(image: UIImage(named: "SplashLogo"))
+        logo.contentMode = .scaleAspectFit
+        logo.translatesAutoresizingMaskIntoConstraints = false
+        logo.accessibilityIdentifier = "violaSplashLogo"
+        cover.addSubview(logo)
+        view.addSubview(cover)
+        let preferred = logo.widthAnchor.constraint(equalTo: cover.widthAnchor, multiplier: 0.55)
+        preferred.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            cover.topAnchor.constraint(equalTo: view.topAnchor),
+            cover.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            cover.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cover.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            logo.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
+            logo.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
+            preferred,
+            logo.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
+            logo.heightAnchor.constraint(equalTo: logo.widthAnchor, multiplier: 0.1783),
+        ])
+        splash = cover
+        // Hide when the first page finishes loading (or after 10 s at most).
+        loadObservation = webView?.observe(\.isLoading, options: [.new]) { [weak self] wv, _ in
+            if !wv.isLoading { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self?.hideSplash() } }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in self?.hideSplash() }
+    }
+
+    private func hideSplash() {
+        guard let cover = splash else { return }
+        splash = nil
+        loadObservation = nil
+        UIView.animate(withDuration: 0.3, animations: { cover.alpha = 0 }) { _ in cover.removeFromSuperview() }
+    }
 
     private func addBridge(to controller: WKUserContentController) {
         guard !injected else { return }
@@ -24,6 +67,7 @@ class MainViewController: CAPBridgeViewController {
         guard let webView = webView else { return }
         addBridge(to: webView.configuration.userContentController)
         webView.allowsBackForwardNavigationGestures = true
+        showSplash()
         // Safety net: also run it on whatever page is already loaded (the script is idempotent).
         webView.evaluateJavaScript(violaBridgeJS, completionHandler: nil)
     }
