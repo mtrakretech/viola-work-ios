@@ -21,6 +21,10 @@ icon.save("assets/icon.png")
 # so a phone only shows the middle ~1260px of width; the wordmark is 700px wide (~55% of the screen).
 mark = Image.open("icons/Viola new L.png").convert("RGBA")
 mark = mark.crop(mark.getbbox())
+# Standalone logo for the centred launch screen (storyboard centres it on every device).
+logo_only = mark.resize((1200, round(mark.height * 1200 / mark.width)), Image.LANCZOS)
+logo_only.save("assets/splash-logo.png")
+print("splash-logo aspect", round(logo_only.height / logo_only.width, 4))
 w = 700
 mark = mark.resize((w, round(mark.height * w / mark.width)), Image.LANCZOS)
 for name in ("splash.png", "splash-dark.png"):
