@@ -1,0 +1,57 @@
+name: Launch screen check (simulator screenshots)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Select latest Xcode
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+      - name: Prepare project (same steps as release)
+        run: |
+          npm install
+          pip3 install --break-system-packages pillow || pip3 install pillow
+          python3 scripts/make_icon.py
+          npx cap add ios
+          npx capacitor-assets generate --ios --iconBackgroundColor '#0b0b0b' --splashBackgroundColor '#0b0b0b'
+          npx cap sync ios
+          bash scripts/apply_launch.sh
+          gem list -i xcodeproj || sudo gem install xcodeproj --no-document
+          ruby scripts/patch_ios.rb
+      - name: Show launch screen files
+        run: |
+          ls -la ios/App/App/Base.lproj ios/App/App/Assets.xcassets ios/App/App/Assets.xcassets/*.imageset
+          grep -n "UILaunch" ios/App/App/Info.plist || true
+      - name: Build for simulator
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath $RUNNER_TEMP/dd CODE_SIGNING_ALLOWED=NO build | tail -5
+      - name: Screenshot launch screen on several devices
+        run: |
+          APP=$(ls -d $RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app)
+          mkdir -p shots
+          for NAME in "iPhone SE (3rd generation)" "iPhone 16" "iPhone 16 Pro Max"; do
+            UDID=$(xcrun simctl list devices available | grep -F "$NAME (" | head -1 | grep -oE '[0-9A-F-]{36}')
+            [ -z "$UDID" ] && { echo "no $NAME"; continue; }
+            xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+            xcrun simctl install $UDID "$APP"
+            # Block network so the launch screen stays visible (web view shows offline page).
+            xcrun simctl launch $UDID com.violakrd.workspace
+            sleep 0.6; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-launch.png"
+            sleep 6; xcrun simctl io $UDID screenshot "shots/${NAME// /_}-after.png"
+            xcrun simctl shutdown $UDID
+          done
+          ls shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launch-shots
+          path: shots
