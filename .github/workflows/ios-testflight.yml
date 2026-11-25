@@ -71,24 +71,48 @@ jobs:
           mkdir -p ~/private_keys
           echo "$ASC_KEY_P8" > ~/private_keys/AuthKey_${ASC_KEY_ID}.p8
 
-      - name: Archive
+      - name: Install distribution certificate + App Store profile
         env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          P12: ${{ secrets.DIST_P12_BASE64 }}
+          P12_PW: ${{ secrets.DIST_P12_PASSWORD }}
+          PROFILE: ${{ secrets.APPSTORE_PROFILE_BASE64 }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          KC=$RUNNER_TEMP/build.keychain-db; KCPW=$(uuidgen)
+          echo "$P12" | base64 --decode > $RUNNER_TEMP/dist.p12
+          security create-keychain -p "$KCPW" $KC
+          security set-keychain-settings -lut 21600 $KC
+          security unlock-keychain -p "$KCPW" $KC
+          security import $RUNNER_TEMP/dist.p12 -P "$P12_PW" -A -t cert -f pkcs12 -k $KC
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" $KC >/dev/null
+          security list-keychains -d user -s $KC $(security list-keychains -d user | tr -d '"')
+          echo "$PROFILE" | base64 --decode > $RUNNER_TEMP/app.mobileprovision
+          security cms -D -i $RUNNER_TEMP/app.mobileprovision > $RUNNER_TEMP/profile.plist
+          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" $RUNNER_TEMP/profile.plist)
+          NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" $RUNNER_TEMP/profile.plist)
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          cp $RUNNER_TEMP/app.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          echo "PROFILE_NAME=$NAME" >> $GITHUB_ENV
+          # Manual signing on the App target only (pods stay unsigned frameworks, re-signed on embed).
+          ruby -e '
+            require "xcodeproj"
+            p = Xcodeproj::Project.open("ios/App/App.xcodeproj")
+            t = p.targets.find { |x| x.name == "App" }
+            t.build_configurations.each do |c|
+              b = c.build_settings
+              b["CODE_SIGN_STYLE"] = "Manual"; b["DEVELOPMENT_TEAM"] = ENV["TEAM_ID"]
+              b["CODE_SIGN_IDENTITY"] = "Apple Distribution"; b["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+              b["PROVISIONING_PROFILE_SPECIFIER"] = ARGV[0]
+            end
+            p.save' "$NAME"
+          security find-identity -v -p codesigning $KC | head -3
+
+      - name: Archive
+        run: |
           cd ios/App
-          WS=$(ls -d *.xcworkspace 2>/dev/null | head -1)
-          if [ -n "$WS" ]; then SRC="-workspace $WS"; else SRC="-project App.xcodeproj"; fi
-          xcodebuild $SRC -scheme App -configuration Release \
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath $RUNNER_TEMP/App.xcarchive \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath ~/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
-            -authenticationKeyID $ASC_KEY_ID \
-            -authenticationKeyIssuerID $ASC_ISSUER_ID \
-            DEVELOPMENT_TEAM=$TEAM_ID \
-            CODE_SIGN_STYLE=Automatic \
             archive
 
       - name: Export & upload to TestFlight
@@ -104,7 +128,9 @@ jobs:
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
             <key>teamID</key><string>${TEAM_ID}</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>com.violakrd.workspace</key><string>${PROFILE_NAME}</string></dict>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
@@ -112,7 +138,6 @@ jobs:
             -archivePath $RUNNER_TEMP/App.xcarchive \
             -exportOptionsPlist $RUNNER_TEMP/export.plist \
             -exportPath $RUNNER_TEMP/export \
-            -allowProvisioningUpdates \
             -authenticationKeyPath ~/private_keys/AuthKey_${ASC_KEY_ID}.p8 \
             -authenticationKeyID $ASC_KEY_ID \
             -authenticationKeyIssuerID $ASC_ISSUER_ID
