@@ -17,10 +17,14 @@ logo = sq.convert("RGB").resize((inner, inner), Image.LANCZOS)
 icon.paste(logo, ((1024 - inner) // 2, (1024 - inner) // 2))
 icon.save("assets/icon.png")
 
-# Splash: logo at ~30% width on the dark background.
+# Splash: "Viola" wordmark centred. iOS fills the screen with this 2732 square (aspect-fill),
+# so a phone only shows the middle ~1260px of width; the wordmark is 700px wide (~55% of the screen).
+mark = Image.open("icons/Viola new L.png").convert("RGBA")
+mark = mark.crop(mark.getbbox())
+w = 700
+mark = mark.resize((w, round(mark.height * w / mark.width)), Image.LANCZOS)
 for name in ("splash.png", "splash-dark.png"):
-    canvas = Image.new("RGB", (2732, 2732), BG)
-    logo = sq.convert("RGB").resize((820, 820), Image.LANCZOS)
-    canvas.paste(logo, ((2732 - 820) // 2, (2732 - 820) // 2))
-    canvas.save(os.path.join("assets", name))
+    canvas = Image.new("RGBA", (2732, 2732), BG + (255,))
+    canvas.alpha_composite(mark, ((2732 - mark.width) // 2, (2732 - mark.height) // 2))
+    canvas.convert("RGB").save(os.path.join("assets", name))
 print("icon + splash ready from viola-logo.png", src.size)
