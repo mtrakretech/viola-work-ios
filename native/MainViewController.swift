@@ -7,12 +7,14 @@ import Capacitor
 class MainViewController: CAPBridgeViewController {
     private var injected = false
     private var splash: UIView?
+    private var splashShown = false
     private var loadObservation: NSKeyValueObservation?
 
     /// In-app splash: same centred logo as the launch screen, shown until the dashboard has loaded.
     /// Independent of iOS's cached launch-screen snapshot, so the logo always appears.
     private func showSplash() {
-        guard splash == nil else { return }
+        guard splash == nil, !splashShown, let host = view.window else { return }
+        splashShown = true
         let cover = UIView()
         cover.backgroundColor = UIColor(red: 11/255, green: 11/255, blue: 11/255, alpha: 1)
         cover.translatesAutoresizingMaskIntoConstraints = false
@@ -21,14 +23,15 @@ class MainViewController: CAPBridgeViewController {
         logo.translatesAutoresizingMaskIntoConstraints = false
         logo.accessibilityIdentifier = "violaSplashLogo"
         cover.addSubview(logo)
-        view.addSubview(cover)
+        // Pin to the whole window (not the web view, which starts below the status bar).
+        host.addSubview(cover)
         let preferred = logo.widthAnchor.constraint(equalTo: cover.widthAnchor, multiplier: 0.55)
         preferred.priority = UILayoutPriority(999)
         NSLayoutConstraint.activate([
-            cover.topAnchor.constraint(equalTo: view.topAnchor),
-            cover.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            cover.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            cover.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            cover.topAnchor.constraint(equalTo: host.topAnchor),
+            cover.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+            cover.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            cover.trailingAnchor.constraint(equalTo: host.trailingAnchor),
             logo.centerXAnchor.constraint(equalTo: cover.centerXAnchor),
             logo.centerYAnchor.constraint(equalTo: cover.centerYAnchor),
             preferred,
@@ -67,13 +70,13 @@ class MainViewController: CAPBridgeViewController {
         guard let webView = webView else { return }
         addBridge(to: webView.configuration.userContentController)
         webView.allowsBackForwardNavigationGestures = true
-        showSplash()
         // Safety net: also run it on whatever page is already loaded (the script is idempotent).
         webView.evaluateJavaScript(violaBridgeJS, completionHandler: nil)
     }
 
     override open func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        showSplash()
         webView?.evaluateJavaScript(violaBridgeJS, completionHandler: nil)
     }
 }
