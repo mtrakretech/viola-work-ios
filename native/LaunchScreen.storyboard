@@ -14,7 +14,7 @@
                         <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashLogo" translatesAutoresizingMaskIntoConstraints="NO" id="Lgo-Im-001">
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="1" verticalHuggingPriority="1" horizontalCompressionResistancePriority="1" verticalCompressionResistancePriority="1" image="SplashLogo" translatesAutoresizingMaskIntoConstraints="NO" id="Lgo-Im-001">
                                 <rect key="frame" x="88" y="408" width="216" height="38"/>
                             </imageView>
                         </subviews>
@@ -22,7 +22,7 @@
                         <constraints>
                             <constraint firstItem="Lgo-Im-001" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="cX0-01-aaa"/>
                             <constraint firstItem="Lgo-Im-001" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="cY0-01-aaa"/>
-                            <constraint firstItem="Lgo-Im-001" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="width" multiplier="0.55" priority="750" id="wd0-01-aaa"/>
+                            <constraint firstItem="Lgo-Im-001" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="width" multiplier="0.55" priority="999" id="wd0-01-aaa"/>
                             <constraint firstItem="Lgo-Im-001" firstAttribute="width" relation="lessThanOrEqual" constant="420" id="mx0-01-aaa"/>
                             <constraint firstItem="Lgo-Im-001" firstAttribute="height" secondItem="Lgo-Im-001" secondAttribute="width" multiplier="0.178" id="ar0-01-aaa"/>
                         </constraints>
