@@ -16,6 +16,17 @@
     return r;
   };
 
+  // Hide the iPhone form toolbar while composing AI messages.
+  document.addEventListener('focusin', function (event) {
+    var keyboard = P().Keyboard;
+    if (!keyboard || !keyboard.setAccessoryBarVisible) return;
+    var composer = event.target && event.target.closest &&
+      event.target.closest('.ai-composer-controls textarea');
+    keyboard.setAccessoryBarVisible({ isVisible: !composer }).catch(function (error) {
+      console.warn('Could not update keyboard toolbar', error);
+    });
+  });
+
   // ---------- Web Push polyfill: serviceWorker.pushManager -> APNs ----------
   // The site's DeviceAlerts flow works unchanged: it gets a subscription whose endpoint is
   // https://apns.violakrd.app/<device-token>; the Laravel backend sends those via APNs.
