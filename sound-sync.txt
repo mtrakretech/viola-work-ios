@@ -1,0 +1,8 @@
+total 360
+drwxr-xr-x  3 runner  staff      96 Dec  5 20:30 .
+drwxr-xr-x  9 runner  staff     288 Dec  5 20:30 ..
+-rw-r--r--  1 runner  staff  183888 Dec  5 20:30 viola-sound-1.wav
+SOUND_SYNC_OK: viola-sound-1.wav is in Library/Sounds and identical to the server file
+File type ID:   WAVE
+Data format:     1 ch,  44100 Hz, Int16
+estimated duration: 2.084014 sec
