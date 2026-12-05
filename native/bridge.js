@@ -103,7 +103,7 @@
   function NativeNotification(title, opts) {
     opts = opts || {};
     var LN = P().LocalNotifications;
-    if (LN) LN.schedule({ notifications: [{ id: nid++, title: String(title), body: opts.body || '', extra: opts.data || null }] });
+    if (LN) LN.schedule({ notifications: [{ id: nid++, title: String(title), body: opts.body || '', sound: opts.silent ? undefined : 'm4.wav', extra: opts.data || null }] });
     this.title = title; this.body = opts.body;
     this.close = function () {};
   }

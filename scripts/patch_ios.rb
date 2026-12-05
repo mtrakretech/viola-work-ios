@@ -5,6 +5,7 @@ require 'fileutils'
 app_dir = 'ios/App/App'
 FileUtils.cp('native/MainViewController.swift', app_dir)
 FileUtils.cp('native/App.entitlements', app_dir)
+FileUtils.cp('native/m4.wav', app_dir)   # custom notification sound (push "sound": "m4.wav")
 
 # Compile bridge.js into the binary so it can never be missing from the bundle.
 js = File.read('native/bridge.js')
@@ -14,6 +15,9 @@ File.write("#{app_dir}/BridgeScript.swift", "// Generated from native/bridge.js\
 project = Xcodeproj::Project.open('ios/App/App.xcodeproj')
 target = project.targets.find { |t| t.name == 'App' }
 group = project.main_group['App']
+
+snd = group.files.find { |f| f.path == 'm4.wav' } || group.new_file('m4.wav')
+target.add_resources([snd]) unless target.resources_build_phase.files_references.include?(snd)
 
 %w[MainViewController.swift BridgeScript.swift].each do |name|
   ref = group.files.find { |f| f.path == name } || group.new_file(name)
@@ -34,4 +38,5 @@ File.write(sb, s)
 abort 'STORYBOARD NOT PATCHED' unless s.include?('customClass="MainViewController"')
 srcs = target.source_build_phase.files_references.map(&:path)
 abort "sources missing: #{srcs}" unless (%w[MainViewController.swift BridgeScript.swift] - srcs).empty?
+abort 'm4.wav not in Copy Bundle Resources' unless target.resources_build_phase.files_references.map(&:path).include?('m4.wav')
 puts "patched OK: storyboard + #{srcs.grep(/Main|Bridge/).join(', ')}"
