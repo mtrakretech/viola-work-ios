@@ -5,6 +5,15 @@
   var P = function () { return (window.Capacitor && window.Capacitor.Plugins) || {}; };
   var nid = 1;
 
+  // Bottom navigation uses one light native tap per press, without blocking the page.
+  window.violaTabHaptic = function () {
+    try {
+      var haptics = P().Haptics;
+      if (haptics) return Promise.resolve(haptics.impact({ style: 'LIGHT' })).catch(function () {});
+    } catch (e) {}
+    return Promise.resolve();
+  };
+
   // ---------- Report as an installed (standalone) app, like a Home Screen web app ----------
   try { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); } catch (e) {}
   var mm = window.matchMedia && window.matchMedia.bind(window);
