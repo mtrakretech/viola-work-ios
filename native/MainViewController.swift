@@ -5,7 +5,6 @@ import Capacitor
 /// Bridge view controller that injects the Viola bridge (alerts, location, downloads) into every page.
 /// The JS source is compiled into the binary (BridgeScript.swift, generated from native/bridge.js).
 class MainViewController: CAPBridgeViewController {
-    private var injected = false
     private var splash: UIView?
     private var splashShown = false
     private var loadObservation: NSKeyValueObservation?
@@ -62,15 +61,14 @@ class MainViewController: CAPBridgeViewController {
         UIView.animate(withDuration: 0.3, animations: { cover.alpha = 0 }) { _ in cover.removeFromSuperview() }
     }
 
+    /// Only from capacitorDidLoad: Capacitor replaces the configuration's userContentController after
+    /// webViewConfiguration(for:), so a script added there never reaches a page.
     private func addBridge(to controller: WKUserContentController) {
-        guard !injected else { return }
-        injected = true
         controller.addUserScript(WKUserScript(source: violaBridgeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
     }
 
     override open func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let config = super.webViewConfiguration(for: instanceConfiguration)
-        addBridge(to: config.userContentController)
         allowFullRefreshRate(config.preferences)
         return config
     }
