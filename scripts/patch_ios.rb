@@ -30,6 +30,12 @@ target.build_configurations.each do |c|
 end
 project.save
 
+# Let iPhones with a 120 Hz screen go above 60 Hz (see allowFullRefreshRate in MainViewController.swift).
+plist = "#{app_dir}/Info.plist"
+info = Xcodeproj::Plist.read_from_path(plist)
+info['CADisableMinimumFrameDurationOnPhone'] = true
+Xcodeproj::Plist.write_to_path(info, plist)
+
 sb = "#{app_dir}/Base.lproj/Main.storyboard"
 s = File.read(sb)
 s.gsub!(/customClass="CAPBridgeViewController"\s+customModule="Capacitor"/,

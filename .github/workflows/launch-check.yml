@@ -44,6 +44,23 @@ jobs:
           APPDIR=$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app
           xcrun --sdk iphonesimulator assetutil --info $APPDIR/Assets.car | grep -i '"Name" : "SplashLogo"' \
             && echo "SplashLogo compiled OK" || { echo "SplashLogo MISSING from Assets.car"; exit 1; }
+      - name: Refresh rate check (120 Hz key in the app, WebKit's 60 fps limit off)
+        run: |
+          APP=$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist")" = true ]
+          UDID=$(xcrun simctl list devices available | grep -F "iPhone 16 (" | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $UDID || true; xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID "$APP"
+          xcrun simctl launch $UDID com.violakrd.workspace
+          for i in $(seq 1 15); do
+            sleep 2
+            LINE=$(xcrun simctl spawn $UDID log show --last 3m --style compact --predicate 'eventMessage CONTAINS "viola-refresh:"' | grep 'viola-refresh: ' | tail -1 || true)
+            [ -n "$LINE" ] && break
+          done
+          echo "$LINE"
+          xcrun simctl spawn $UDID launchctl list | grep com.violakrd.workspace   # still running
+          xcrun simctl shutdown $UDID
+          echo "$LINE" | grep -q 'limit is OFF'
       - name: Screenshot launch screen on several devices
         run: |
           APP=$(ls -d $RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app)
