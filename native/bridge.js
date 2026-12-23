@@ -48,6 +48,27 @@
   }
   Object.defineProperty(window, 'violaPickMedia', { configurable: true, get: function () { return P().ViolaMedia ? pickMedia : undefined; } });
 
+  // ---------- Reminders in the Dynamic Island and on the Lock Screen ----------
+  // violaReminders.token() gives this iPhone's start token, or nothing when it cannot show them.
+  // violaReminders.keep(ids) closes every reminder the server no longer lists.
+  // The page hears "viola-reminder-token" when iOS replaced the token, and "viola-reminder-open" after a tap;
+  // the tapped reminder waits in violaReminders.opened until the page has taken it.
+  var reminders = {
+    opened: null,
+    token: async function () { return (await P().ViolaReminders.token()).token; },
+    keep: function (ids) { return P().ViolaReminders.keep({ ids: ids }); }
+  };
+  Object.defineProperty(window, 'violaReminders', { configurable: true, get: function () { return P().ViolaReminders ? reminders : undefined; } });
+  function wireReminders() {
+    if (P().ViolaReminders) P().ViolaReminders.addListener('token', function () { window.dispatchEvent(new CustomEvent('viola-reminder-token')); });
+    if (P().App) P().App.addListener('appUrlOpen', function (event) {
+      var found = /^viola:\/\/reminder\/([rt]\d{1,18})$/.exec((event && event.url) || '');
+      if (!found) return;
+      reminders.opened = found[1];
+      window.dispatchEvent(new CustomEvent('viola-reminder-open'));
+    });
+  }
+
   // ---------- Report as an installed (standalone) app, like a Home Screen web app ----------
   try { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); } catch (e) {}
   var mm = window.matchMedia && window.matchMedia.bind(window);
@@ -264,7 +285,7 @@
   function init() {
     if (inited) return;
     if (!window.Capacitor || !window.Capacitor.Plugins) { if (tries++ < 50) setTimeout(init, 100); return; }
-    inited = true; wirePush(); wireGeo();
+    inited = true; wirePush(); wireGeo(); wireReminders();
   }
   init();
 })();

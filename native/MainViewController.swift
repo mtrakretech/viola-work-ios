@@ -77,6 +77,7 @@ class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(ViolaMediaPlugin())   // photo library, see native/bridge.js
+        bridge?.registerPluginInstance(ViolaRemindersPlugin())   // Dynamic Island and Lock Screen reminders
         guard let webView = webView else { return }
         addBridge(to: webView.configuration.userContentController)
         webView.allowsBackForwardNavigationGestures = true
