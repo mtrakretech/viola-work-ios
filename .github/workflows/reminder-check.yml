@@ -8,7 +8,12 @@ on:
 
 jobs:
   check:
-    runs-on: macos-15-intel
+    # Intel Macs are slow but free; the fast ones often have a long queue. One pass is enough.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
@@ -56,5 +61,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reminder-shots
+          name: reminder-shots-${{ matrix.runner }}
           path: ${{ runner.temp }}/shots

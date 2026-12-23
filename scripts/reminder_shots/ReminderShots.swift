@@ -19,23 +19,33 @@ final class ReminderShots: XCTestCase {
         sleep(3)
     }
 
+    /// Several pictures: slow Macs need long for the animation, and the view closes again by itself.
+    private func expand(_ name: String) throws {
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
+        for part in ["a", "b", "c", "d"] {
+            sleep(2)
+            try shoot("\(name)-\(part)")
+        }
+    }
+
     private func lock() {
         XCUIDevice.shared.perform(NSSelectorFromString("pressLockButton"))
-        sleep(2)
+        sleep(5)
         XCUIDevice.shared.press(.home)
-        sleep(3)
+        sleep(4)
     }
 
     func testUpcoming() throws {
         show(seconds: 4_530)
         try shoot("1-compact")
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
-        sleep(2)
-        try shoot("2-expanded")
+        try expand("2-expanded")
         XCUIDevice.shared.press(.home)
         sleep(1)
         lock()
-        try shoot("3-lock")
+        try shoot("3-lock-a")
+        XCUIDevice.shared.press(.home)   // wakes the screen if the first press did not
+        sleep(4)
+        try shoot("3-lock-b")
     }
 
     /// Nobody tells the phone anything here: at the due time it must turn to "overdue" by itself.
@@ -45,12 +55,13 @@ final class ReminderShots: XCTestCase {
         try shoot("4-overdue-first-seconds")
         sleep(75)
         try shoot("5-overdue-compact")
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
-        sleep(2)
-        try shoot("6-overdue-expanded")
+        try expand("6-overdue-expanded")
         XCUIDevice.shared.press(.home)
         sleep(1)
         lock()
-        try shoot("7-overdue-lock")
+        try shoot("7-overdue-lock-a")
+        XCUIDevice.shared.press(.home)   // wakes the screen if the first press did not
+        sleep(4)
+        try shoot("7-overdue-lock-b")
     }
 }
