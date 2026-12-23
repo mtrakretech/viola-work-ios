@@ -31,6 +31,7 @@ jobs:
           npx cap sync ios
           bash scripts/apply_launch.sh
           /usr/libexec/PlistBuddy -c "Add :UIUserInterfaceStyle string Dark" ios/App/App/Info.plist
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [^;]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/App.xcodeproj/project.pbxproj
           gem list -i xcodeproj || sudo gem install xcodeproj --no-document
           ruby scripts/patch_ios.rb
       - name: Show launch screen files
