@@ -20,7 +20,11 @@ final class PickerCheck: XCTestCase {
     }
 
     private func waitForLibrary(_ name: String) {
-        let found = items("Photo, ").firstMatch.waitForExistence(timeout: 90)
+        // GitHub's Intel Macs are slow: first the page must ask for the library, then it has to open.
+        let label = app.staticTexts["pickResult"]
+        let asked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label BEGINSWITH 'waiting' AND NOT label BEGINSWITH 'no answer'"), object: label)
+        if XCTWaiter().wait(for: [asked], timeout: 240) != .completed { shoot(name); XCTFail("The page never asked for the library: \(label.label)") }
+        let found = items("Photo, ").firstMatch.waitForExistence(timeout: 180)
         shoot(name)
         XCTAssertTrue(found, "The photo library did not open:\n\(app.debugDescription)")
     }
@@ -29,7 +33,7 @@ final class PickerCheck: XCTestCase {
         let label = app.staticTexts["pickResult"]
         let done = NSPredicate(format: "label BEGINSWITH 'done' OR label BEGINSWITH 'error'")
         let waiting = XCTNSPredicateExpectation(predicate: done, object: label)
-        XCTAssertEqual(XCTWaiter().wait(for: [waiting], timeout: 90), .completed, app.debugDescription)
+        XCTAssertEqual(XCTWaiter().wait(for: [waiting], timeout: 180), .completed, app.debugDescription)
         print("PICKER_RESULT \(name): \(label.label)")
         return label.label
     }

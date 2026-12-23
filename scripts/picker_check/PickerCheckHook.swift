@@ -20,13 +20,15 @@ enum PickerCheckHook {
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
             seconds += 1
             if !asked && seconds > 12 {
-                webView.evaluateJavaScript("typeof window.violaPickMedia === 'function' && document.readyState === 'complete'") { ready, _ in
+                webView.evaluateJavaScript("typeof window.violaPickMedia === 'function' && document.readyState !== 'loading'") { ready, _ in
                     guard !asked, ready as? Bool == true else { return }
                     asked = true
                     webView.evaluateJavaScript(code, completionHandler: nil)
                 }
             }
-            webView.evaluateJavaScript("window.__pick || 'waiting'") { text, _ in label.text = text as? String }
+            webView.evaluateJavaScript("window.__pick || ('waiting: page ' + document.readyState + ', violaPickMedia ' + typeof window.violaPickMedia + ', plugins ' + Object.keys((window.Capacitor || {}).Plugins || {}).join(' '))") { text, error in
+                label.text = text as? String ?? "no answer from the page: \(error?.localizedDescription ?? "")"
+            }
         }
     }
     private static let code = """

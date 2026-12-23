@@ -13,7 +13,11 @@ permissions:
 jobs:
   check:
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, photos]   # side by side, so one never holds back the other
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +43,7 @@ jobs:
           ls -la ios/App/App/Base.lproj ios/App/App/Assets.xcassets ios/App/App/Assets.xcassets/*.imageset
           grep -n "UILaunch" ios/App/App/Info.plist || true
       - name: Build for simulator
+        if: matrix.part == 'app'
         run: |
           cd ios/App
           xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug \
@@ -50,6 +55,7 @@ jobs:
           xcrun --sdk iphonesimulator assetutil --info $APPDIR/Assets.car | grep -i '"Name" : "SplashLogo"' \
             && echo "SplashLogo compiled OK" || { echo "SplashLogo MISSING from Assets.car"; exit 1; }
       - name: Photo library check (choose, cancel, pull down)
+        if: matrix.part == 'photos'
         run: |
           ruby scripts/picker_check/add_target.rb
           mkdir -p shots
@@ -66,6 +72,7 @@ jobs:
             || { grep -E "error:|PICKER_RESULT|failed" $GITHUB_WORKSPACE/shots/picker-test.log | cut -c1-600 | sort -u | head -40; exit 1; }
           grep -E "PICKER_RESULT|Test Case.*(passed|failed)" $GITHUB_WORKSPACE/shots/picker-test.log
       - name: Refresh rate check (120 Hz key in the app, WebKit's 60 fps limit off)
+        if: matrix.part == 'app'
         run: |
           APP=$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app
           [ "$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist")" = true ]
@@ -83,6 +90,7 @@ jobs:
           xcrun simctl shutdown $UDID
           echo "$LINE" | grep -q 'limit is OFF'
       - name: Screenshot launch screen on several devices
+        if: matrix.part == 'app'
         run: |
           APP=$(ls -d $RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app)
           mkdir -p shots
@@ -103,6 +111,7 @@ jobs:
           done
           ls shots
       - name: Sound sync check (app downloads the active sound into Library/Sounds)
+        if: matrix.part == 'app'
         run: |
           APP=$(ls -d $RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app)
           UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone " | head -1 | grep -oE '[0-9A-F-]{36}')
@@ -128,9 +137,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: launch-shots
+          name: launch-shots-${{ matrix.part }}
           path: shots
       - name: Publish screenshots to branch launch-shots
+        if: matrix.part == 'app'
         run: |
           cd shots
           git init -q && git checkout -q -b launch-shots
