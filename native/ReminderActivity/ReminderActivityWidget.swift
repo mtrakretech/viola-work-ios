@@ -55,17 +55,12 @@ private struct Logo: View {
 }
 
 /// Runs by itself on the phone: down to the due time, then up to show how late it is.
+/// iOS may redraw the card a little after its time, so this must be right without a redraw (a timerInterval text would stay at 0:00).
 private struct Countdown: View {
     let reminder: Reminder
 
     var body: some View {
-        Group {
-            if reminder.late {
-                Text(timerInterval: reminder.due...reminder.due.addingTimeInterval(8 * 3600), countsDown: false)
-            } else {
-                Text(timerInterval: min(Date(), reminder.due)...reminder.due, countsDown: true)
-            }
-        }
+        Text(reminder.due, style: .timer)
         .monospacedDigit()
         .foregroundStyle(reminder.color)
         .lineLimit(1)
@@ -98,7 +93,7 @@ private struct LockScreenCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 2) {
                     Countdown(reminder: reminder).font(.system(size: 27, weight: .bold, design: .rounded)).multilineTextAlignment(.trailing)
-                    Text(reminder.late ? "overdue" : "left").font(.caption2.weight(.semibold)).foregroundStyle(reminder.late ? alarm : .white.opacity(0.6))
+                    if reminder.late { Text("overdue").font(.caption2.weight(.semibold)).foregroundStyle(alarm) }
                 }
                 .frame(width: 98, alignment: .trailing)
             }
@@ -131,7 +126,7 @@ struct ReminderActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 1) {
                         Countdown(reminder: reminder).font(.system(size: 24, weight: .bold, design: .rounded)).multilineTextAlignment(.trailing)
-                        Text(reminder.late ? "overdue" : "left").font(.caption2.weight(.semibold)).foregroundStyle(reminder.late ? alarm : .white.opacity(0.6))
+                        if reminder.late { Text("overdue").font(.caption2.weight(.semibold)).foregroundStyle(alarm) }
                     }
                     .frame(width: 92, alignment: .trailing).padding(.trailing, 4)
                 }
@@ -139,9 +134,10 @@ struct ReminderActivityWidget: Widget {
                     Text(reminder.state.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 5) {
                         Text(reminder.state.note.isEmpty ? "Reminder" : reminder.state.note)
-                            .font(.headline).foregroundStyle(.white).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                            .font(.headline).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.85)
+                            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
                         HStack {
                             DueTime(reminder: reminder)
                             Spacer(minLength: 8)
@@ -149,7 +145,7 @@ struct ReminderActivityWidget: Widget {
                         }
                         .font(.caption.weight(.medium))
                     }
-                    .padding(.horizontal, 6).padding(.top, 4)
+                    .padding(.horizontal, 6)
                 }
             } compactLeading: {
                 Logo(reminder: reminder, size: 24)

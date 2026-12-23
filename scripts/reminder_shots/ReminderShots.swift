@@ -41,9 +41,16 @@ final class ReminderShots: XCTestCase {
     /// Nobody tells the phone anything here: at the due time it must turn to "overdue" by itself.
     func testTurnsOverdueAlone() throws {
         show(seconds: 25)
-        sleep(30)
-        try shoot("4-overdue-compact")
+        sleep(25)
+        try shoot("4-overdue-first-seconds")
+        sleep(75)
+        try shoot("5-overdue-compact")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.5)
+        sleep(2)
+        try shoot("6-overdue-expanded")
+        XCUIDevice.shared.press(.home)
+        sleep(1)
         lock()
-        try shoot("5-overdue-lock")
+        try shoot("7-overdue-lock")
     }
 }
