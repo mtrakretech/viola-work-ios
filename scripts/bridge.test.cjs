@@ -5,14 +5,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../native/bridge.js'), 'utf8');
 
-function load(haptics, media) {
+function load(haptics, media, more, heard = []) {
   const values = new Map();
   const window = {
-    Capacitor: { Plugins: { Haptics: haptics, ...(media && { ViolaMedia: media }) } },
+    Capacitor: { Plugins: { Haptics: haptics, ...(media && { ViolaMedia: media }), ...more } },
     localStorage: { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) },
-    addEventListener() {},
+    addEventListener() {}, dispatchEvent: event => heard.push(event.type),
   };
-  const context = vm.createContext({ window, navigator: {}, document: { addEventListener() {} }, location: { origin: 'https://workspace.violakrd.com' }, console, atob, btoa, Blob, File });
+  const context = vm.createContext({ window, navigator: {}, document: { addEventListener() {} }, location: { origin: 'https://workspace.violakrd.com' }, console, atob, btoa, Blob, File, setTimeout, CustomEvent: class { constructor(type) { this.type = type; } } });
   vm.runInContext(source, context);
   return { window, context };
 }
@@ -110,4 +110,24 @@ test('a file that ends too early is an error, not a damaged story or an endless 
 test('a failing photo library reaches the page as an error', async () => {
   const media = { ...library([]), pick: async () => { throw new Error('The photo library is already open.'); } };
   await assert.rejects(load(undefined, media).window.violaPickMedia(), /already open/);
+});
+
+test('a tapped reminder waits for the page, and other addresses are ignored', async () => {
+  let open;
+  const kept = [];
+  const heard = [];
+  const { window } = load(undefined, undefined, {
+    App: { addListener: (name, run) => { if (name === 'appUrlOpen') open = run; } },
+    ViolaReminders: { addListener() {}, token: async () => ({ token: 'abc' }), keep: async options => { kept.push([...options.ids]); } },
+  }, heard);
+  assert.equal(await window.violaReminders.token(), 'abc');
+  await window.violaReminders.keep(['4']);
+  assert.deepEqual(kept, [['4']]);
+  open({ url: 'viola://reminder/r1/../../x' });
+  open({ url: 'https://example.com/reminder/r1' });
+  assert.equal(window.violaReminders.opened, null);
+  open({ url: 'viola://reminder/r12' });
+  assert.equal(window.violaReminders.opened, 'r12');
+  assert.deepEqual(heard, ['viola-reminder-open']);
+  assert.equal(load(undefined).window.violaReminders, undefined);
 });

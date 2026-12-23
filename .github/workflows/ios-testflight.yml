@@ -38,18 +38,22 @@ jobs:
           # Centred launch screen: logo pinned to the exact screen centre on every device.
           bash scripts/apply_launch.sh
 
-      - name: Add native bridge (notifications, location, downloads)
-        run: |
-          gem list -i xcodeproj || sudo gem install xcodeproj --no-document
-          ruby scripts/patch_ios.rb
-
-      - name: Patch Info.plist
+      # Before the reminder extension is added: it copies these versions and needs its own, newer iOS.
+      - name: Set version and build number
         run: |
           PBX=ios/App/App.xcodeproj/project.pbxproj
           sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/g" $PBX
           sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = 1.0.1;/g" $PBX
           sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [^;]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" $PBX
           grep -m2 PRODUCT_BUNDLE_IDENTIFIER $PBX
+
+      - name: Add native bridge (notifications, location, downloads, reminders)
+        run: |
+          gem list -i xcodeproj || sudo gem install xcodeproj --no-document
+          ruby scripts/patch_ios.rb
+
+      - name: Patch Info.plist
+        run: |
           P=ios/App/App/Info.plist
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Used to upload photos to your workspace.'" $P || true
@@ -79,6 +83,9 @@ jobs:
           P12: ${{ secrets.DIST_P12_BASE64 }}
           P12_PW: ${{ secrets.DIST_P12_PASSWORD }}
           PROFILE: ${{ secrets.APPSTORE_PROFILE_BASE64 }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           KC=$RUNNER_TEMP/build.keychain-db; KCPW=$(uuidgen)
@@ -89,25 +96,34 @@ jobs:
           security import $RUNNER_TEMP/dist.p12 -P "$P12_PW" -A -t cert -f pkcs12 -k $KC
           security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" $KC >/dev/null
           security list-keychains -d user -s $KC $(security list-keychains -d user | tr -d '"')
-          echo "$PROFILE" | base64 --decode > $RUNNER_TEMP/app.mobileprovision
-          security cms -D -i $RUNNER_TEMP/app.mobileprovision > $RUNNER_TEMP/profile.plist
-          UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" $RUNNER_TEMP/profile.plist)
-          NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" $RUNNER_TEMP/profile.plist)
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp $RUNNER_TEMP/app.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          install_profile() {   # prints the profile's name
+            security cms -D -i "$1" > $RUNNER_TEMP/profile.plist
+            cp "$1" ~/Library/MobileDevice/Provisioning\ Profiles/$(/usr/libexec/PlistBuddy -c "Print :UUID" $RUNNER_TEMP/profile.plist).mobileprovision
+            /usr/libexec/PlistBuddy -c "Print :Name" $RUNNER_TEMP/profile.plist
+          }
+          echo "$PROFILE" | base64 --decode > $RUNNER_TEMP/app.mobileprovision
+          NAME=$(install_profile $RUNNER_TEMP/app.mobileprovision)
           echo "PROFILE_NAME=$NAME" >> $GITHUB_ENV
-          # Manual signing on the App target only (pods stay unsigned frameworks, re-signed on embed).
+          # The reminder extension has its own App ID and profile, signed with the same certificate as the app.
+          plutil -extract DeveloperCertificates.0 raw -o $RUNNER_TEMP/certificate.txt $RUNNER_TEMP/profile.plist
+          node scripts/reminder_profile.mjs $RUNNER_TEMP/certificate.txt $RUNNER_TEMP/reminders.mobileprovision
+          REMINDER_NAME=$(install_profile $RUNNER_TEMP/reminders.mobileprovision)
+          echo "REMINDER_PROFILE_NAME=$REMINDER_NAME" >> $GITHUB_ENV
+          # Manual signing on the app and its reminder extension only (pods stay unsigned frameworks, re-signed on embed).
           ruby -e '
             require "xcodeproj"
             p = Xcodeproj::Project.open("ios/App/App.xcodeproj")
-            t = p.targets.find { |x| x.name == "App" }
-            t.build_configurations.each do |c|
-              b = c.build_settings
-              b["CODE_SIGN_STYLE"] = "Manual"; b["DEVELOPMENT_TEAM"] = ENV["TEAM_ID"]
-              b["CODE_SIGN_IDENTITY"] = "Apple Distribution"; b["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
-              b["PROVISIONING_PROFILE_SPECIFIER"] = ARGV[0]
+            { "App" => ARGV[0], "ReminderActivity" => ARGV[1] }.each do |name, profile|
+              t = p.targets.find { |x| x.name == name } or next
+              t.build_configurations.each do |c|
+                b = c.build_settings
+                b["CODE_SIGN_STYLE"] = "Manual"; b["DEVELOPMENT_TEAM"] = ENV["TEAM_ID"]
+                b["CODE_SIGN_IDENTITY"] = "Apple Distribution"; b["CODE_SIGN_IDENTITY[sdk=iphoneos*]"] = "Apple Distribution"
+                b["PROVISIONING_PROFILE_SPECIFIER"] = profile
+              end
             end
-            p.save' "$NAME"
+            p.save' "$NAME" "$REMINDER_NAME"
           security find-identity -v -p codesigning $KC | head -3
 
       - name: Archive
@@ -133,7 +149,7 @@ jobs:
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>manual</string>
             <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key><dict><key>com.violakrd.workspace</key><string>${PROFILE_NAME}</string></dict>
+            <key>provisioningProfiles</key><dict><key>com.violakrd.workspace</key><string>${PROFILE_NAME}</string><key>com.violakrd.workspace.reminders</key><string>${REMINDER_PROFILE_NAME}</string></dict>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF

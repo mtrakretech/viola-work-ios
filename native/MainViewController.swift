@@ -71,12 +71,35 @@ class MainViewController: CAPBridgeViewController {
     override open func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let config = super.webViewConfiguration(for: instanceConfiguration)
         addBridge(to: config.userContentController)
+        allowFullRefreshRate(config.preferences)
         return config
+    }
+
+    /// Web pages are held near 60 fps by default, even on 120 Hz iPhones and iPads. WebKit has a setting for
+    /// this but no public API (webkit.org/b/294338), so every step is checked and the app simply stays at 60
+    /// when Apple changes it. Also needs CADisableMinimumFrameDurationOnPhone (scripts/patch_ios.rb).
+    private func allowFullRefreshRate(_ preferences: WKPreferences) {
+        let list = NSSelectorFromString("_features")
+        let set = NSSelectorFromString("_setEnabled:forFeature:")
+        let get = NSSelectorFromString("_isEnabledForFeature:")
+        guard WKPreferences.responds(to: list), preferences.responds(to: set), preferences.responds(to: get),
+              let features = (WKPreferences.self as AnyObject).perform(list)?.takeUnretainedValue() as? [NSObject],
+              let near60 = features.first(where: {
+                  $0.responds(to: NSSelectorFromString("key"))
+                      && $0.value(forKey: "key") as? String == "PreferPageRenderingUpdatesNear60FPSEnabled"
+              })
+        else { NSLog("viola-refresh: setting not found, pages stay near 60 fps"); return }
+        typealias Setter = @convention(c) (AnyObject, Selector, ObjCBool, AnyObject) -> Void
+        typealias Getter = @convention(c) (AnyObject, Selector, AnyObject) -> ObjCBool
+        unsafeBitCast(preferences.method(for: set), to: Setter.self)(preferences, set, false, near60)
+        let limited = unsafeBitCast(preferences.method(for: get), to: Getter.self)(preferences, get, near60).boolValue
+        NSLog("viola-refresh: near-60 limit is %@", limited ? "ON" : "OFF")
     }
 
     override open func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(ViolaMediaPlugin())   // photo library, see native/bridge.js
+        bridge?.registerPluginInstance(ViolaRemindersPlugin())   // Dynamic Island and Lock Screen reminders
         guard let webView = webView else { return }
         addBridge(to: webView.configuration.userContentController)
         webView.allowsBackForwardNavigationGestures = true
