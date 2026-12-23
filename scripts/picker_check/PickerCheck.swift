@@ -16,7 +16,13 @@ final class PickerCheck: XCTestCase {
     }
 
     private func items(_ start: String) -> XCUIElementQuery {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", start))
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != 'PXGGridLayout-Group'", start))
+    }
+
+    /// The library runs outside the app, so its tiles are tapped by place.
+    private func tapMiddle(_ tile: XCUIElement) {
+        tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 1)
     }
 
     private func waitForLibrary(_ name: String) {
@@ -42,11 +48,11 @@ final class PickerCheck: XCTestCase {
         waitForLibrary("library")
         let video = items("Video, ").firstMatch
         XCTAssertTrue(video.waitForExistence(timeout: 10), app.debugDescription)
-        video.tap()
-        let photos = items("Photo, ").allElementsBoundByIndex.filter { $0.isHittable }
+        let photos = items("Photo, ")
         XCTAssertGreaterThan(photos.count, 1, app.debugDescription)
-        photos[photos.count - 1].tap()
-        photos[photos.count - 2].tap()
+        tapMiddle(video)
+        tapMiddle(photos.element(boundBy: 0))   // the HEIC one added by the check
+        tapMiddle(photos.element(boundBy: 1))
         shoot("chosen")
         let add = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 10), app.debugDescription)
