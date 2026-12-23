@@ -14,6 +14,40 @@
     return Promise.resolve();
   };
 
+  // ---------- Photo library -> native picker, without the iPhone's three-choice file menu ----------
+  // violaPickMedia({ photos, videos, limit, maxVideoMB }) resolves to { files: File[], problem?: string }.
+  // Cancel gives no files. The page must check that it exists: older app versions do not have it.
+  var PART = 2 * 1024 * 1024;   // a large video comes over in parts, never as one long text
+  async function readPicked(media, item) {
+    var parts = [], at = 0;
+    while (at < item.size) {
+      var bytes = fromB64url((await media.read({ id: item.id, offset: at, length: PART })).data || '');
+      if (!bytes.length) throw new Error('This file could not be read completely.');
+      parts.push(new Blob([bytes])); at += bytes.length;
+    }
+    return new File(parts, item.name, { type: item.type, lastModified: Date.now() });
+  }
+  async function pickMedia(options) {
+    options = options || {};
+    var media = P().ViolaMedia, files = [], big = 0;
+    var picked = await media.pick({ photos: options.photos !== false, videos: options.videos !== false, limit: Math.min(options.limit || 30, 30) });
+    var items = picked.files || [], failed = picked.failed || 0;
+    try {
+      for (var i = 0; i < items.length; i++) {
+        if (options.maxVideoMB && /^video\//.test(items[i].type) && items[i].size > options.maxVideoMB * 1048576) { big++; continue; }
+        try { files.push(await readPicked(media, items[i])); } catch (e) { failed++; }
+        await media.discard({ ids: [items[i].id] }).catch(function () {});
+      }
+    } finally {
+      if (items.length) media.discard({ ids: items.map(function (item) { return item.id; }) }).catch(function () {});
+    }
+    var problem = [];
+    if (big) problem.push(big === 1 ? 'A video is larger than ' + options.maxVideoMB + ' MB.' : big + ' videos are larger than ' + options.maxVideoMB + ' MB.');
+    if (failed) problem.push(failed === 1 ? 'One file could not be opened.' : failed + ' files could not be opened.');
+    return problem.length ? { files: files, problem: problem.join(' ') } : { files: files };
+  }
+  Object.defineProperty(window, 'violaPickMedia', { configurable: true, get: function () { return P().ViolaMedia ? pickMedia : undefined; } });
+
   // ---------- Report as an installed (standalone) app, like a Home Screen web app ----------
   try { Object.defineProperty(navigator, 'standalone', { value: true, configurable: true }); } catch (e) {}
   var mm = window.matchMedia && window.matchMedia.bind(window);
