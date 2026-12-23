@@ -60,6 +60,7 @@ project.save
 plist = "#{app_dir}/Info.plist"
 info = Xcodeproj::Plist.read_from_path(plist)
 info['NSSupportsLiveActivities'] = true
+info['CADisableMinimumFrameDurationOnPhone'] = true   # above 60 Hz on 120 Hz screens, see allowFullRefreshRate in MainViewController.swift
 info['CFBundleURLTypes'] = [{ 'CFBundleURLName' => 'com.violakrd.workspace', 'CFBundleURLSchemes' => ['viola'] }]   # a tap on a reminder
 Xcodeproj::Plist.write_to_path(info, plist)
 
