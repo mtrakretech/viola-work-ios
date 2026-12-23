@@ -34,9 +34,7 @@ target.build_configurations.each do |c|
 end
 
 # Reminders in the Dynamic Island and on the Lock Screen: a widget extension inside the app.
-# VIOLA_REMINDERS=off builds the app without it (no signing profile yet); the app then reports no support.
-reminders = ENV['VIOLA_REMINDERS'] != 'off'
-if reminders && project.targets.none? { |t| t.name == 'ReminderActivity' }
+if project.targets.none? { |t| t.name == 'ReminderActivity' }
   FileUtils.cp_r('native/ReminderActivity', 'ios/App/ReminderActivity')
   ext = project.new_target(:app_extension, 'ReminderActivity', :ios, '17.2', nil, :swift)
   folder = project.main_group.new_group('ReminderActivity', 'ReminderActivity')
@@ -61,7 +59,7 @@ project.save
 
 plist = "#{app_dir}/Info.plist"
 info = Xcodeproj::Plist.read_from_path(plist)
-info['NSSupportsLiveActivities'] = true if reminders
+info['NSSupportsLiveActivities'] = true
 info['CFBundleURLTypes'] = [{ 'CFBundleURLName' => 'com.violakrd.workspace', 'CFBundleURLSchemes' => ['viola'] }]   # a tap on a reminder
 Xcodeproj::Plist.write_to_path(info, plist)
 
