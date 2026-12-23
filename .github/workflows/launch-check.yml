@@ -2,13 +2,17 @@ name: Launch screen check (simulator screenshots)
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub Mac to use (macos-26 when macos-15 has no free machines)
+        default: macos-15
 
 permissions:
   contents: write
 
 jobs:
   check:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +52,7 @@ jobs:
         run: |
           APP=$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app
           [ "$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist")" = true ]
-          UDID=$(xcrun simctl list devices available | grep -F "iPhone 16 (" | head -1 | grep -oE '[0-9A-F-]{36}')
+          UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone " | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $UDID || true; xcrun simctl bootstatus $UDID -b
           xcrun simctl install $UDID "$APP"
           xcrun simctl launch $UDID com.violakrd.workspace
