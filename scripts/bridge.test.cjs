@@ -115,12 +115,16 @@ test('a failing photo library reaches the page as an error', async () => {
 test('a tapped reminder waits for the page, and other addresses are ignored', async () => {
   let open;
   const kept = [];
+  const started = [];
   const heard = [];
   const { window } = load(undefined, undefined, {
     App: { addListener: (name, run) => { if (name === 'appUrlOpen') open = run; } },
-    ViolaReminders: { addListener() {}, token: async () => ({ token: 'abc' }), keep: async options => { kept.push([...options.ids]); } },
+    ViolaReminders: { addListener() {}, phone: async () => ({ token: 'abc', local: true, shown: ['4'] }), start: async options => { started.push(options.items.length); }, keep: async options => { kept.push([...options.ids]); } },
   }, heard);
   assert.equal(await window.violaReminders.token(), 'abc');
+  assert.equal((await window.violaReminders.phone()).local, true);
+  await window.violaReminders.start([{}, {}]);
+  assert.deepEqual(started, [2]);
   await window.violaReminders.keep(['4']);
   assert.deepEqual(kept, [['4']]);
   open({ url: 'viola://reminder/r1/../../x' });

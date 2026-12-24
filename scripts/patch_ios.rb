@@ -36,7 +36,7 @@ end
 # Reminders in the Dynamic Island and on the Lock Screen: a widget extension inside the app.
 if project.targets.none? { |t| t.name == 'ReminderActivity' }
   FileUtils.cp_r('native/ReminderActivity', 'ios/App/ReminderActivity')
-  ext = project.new_target(:app_extension, 'ReminderActivity', :ios, '17.2', nil, :swift)
+  ext = project.new_target(:app_extension, 'ReminderActivity', :ios, '16.2', nil, :swift)
   folder = project.main_group.new_group('ReminderActivity', 'ReminderActivity')
   ext.add_file_references(%w[ReminderActivityWidget.swift ViolaReminderAttributes.swift].map { |name| folder.new_file(name) })
   ext.build_configurations.each do |c|
@@ -44,7 +44,7 @@ if project.targets.none? { |t| t.name == 'ReminderActivity' }
     c.build_settings.merge!(
       'PRODUCT_BUNDLE_IDENTIFIER' => 'com.violakrd.workspace.reminders', 'PRODUCT_NAME' => '$(TARGET_NAME)',
       'INFOPLIST_FILE' => 'ReminderActivity/Info.plist', 'GENERATE_INFOPLIST_FILE' => 'NO',
-      'IPHONEOS_DEPLOYMENT_TARGET' => '17.2', 'TARGETED_DEVICE_FAMILY' => '1,2', 'SWIFT_VERSION' => '5.0',
+      'IPHONEOS_DEPLOYMENT_TARGET' => '16.2', 'TARGETED_DEVICE_FAMILY' => '1,2', 'SWIFT_VERSION' => '5.0',
       'SKIP_INSTALL' => 'YES', 'APPLICATION_EXTENSION_API_ONLY' => 'YES',
       # Apple refuses an extension whose version differs from its app.
       'CURRENT_PROJECT_VERSION' => app['CURRENT_PROJECT_VERSION'], 'MARKETING_VERSION' => app['MARKETING_VERSION'],

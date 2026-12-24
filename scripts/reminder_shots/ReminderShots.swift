@@ -10,9 +10,9 @@ final class ReminderShots: XCTestCase {
         try XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
     }
 
-    private func show(seconds: Int) {
+    private func show(seconds: Int, colors: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["-violaDemoReminder", "\(seconds)", logo]
+        app.launchArguments = ["-violaDemoReminder", "\(seconds)", logo, colors]
         app.launch()
         sleep(6)
         XCUIDevice.shared.press(.home)
@@ -36,7 +36,7 @@ final class ReminderShots: XCTestCase {
     }
 
     func testUpcoming() throws {
-        show(seconds: 4_530)
+        show(seconds: 4_530, colors: "28ABE0,EDD638,101010,48B7E4")
         try shoot("1-compact")
         try expand("2-expanded")
         XCUIDevice.shared.press(.home)
@@ -50,7 +50,7 @@ final class ReminderShots: XCTestCase {
 
     /// Nobody tells the phone anything here: at the due time it must turn to "overdue" by itself.
     func testTurnsOverdueAlone() throws {
-        show(seconds: 25)
+        show(seconds: 25, colors: "DF1111,7D0A0A,FFFFFF,F08080")
         sleep(25)
         try shoot("4-overdue-first-seconds")
         sleep(75)

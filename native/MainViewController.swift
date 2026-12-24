@@ -120,4 +120,13 @@ extension AppDelegate {
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
     }
+    /// A silent push: hand over the tokens of the reminder cards. iOS gives new ones a moment later, so look twice.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        Task {
+            await ViolaReminders.handOverAll()
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            await ViolaReminders.handOverAll()
+            completionHandler(.newData)
+        }
+    }
 }
