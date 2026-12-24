@@ -9,6 +9,7 @@ import UIKit
 enum ViolaReminders {
     static let tokenChanged = Notification.Name("violaReminderToken")
     private static let tokenKey = "viola-reminder-start-token"
+    private static let beforeKey = "viola-reminder-start-token-before"
     private static let numberKey = "viola-reminder-phone-number"
     private static let ticketURL = URL(string: "https://workspace.violakrd.com/clients-calendar/workspace/live-activities/ticket")!
     private static var watching = false
@@ -21,7 +22,13 @@ enum ViolaReminders {
         Task {
             var followed = Set<String>()
             for activity in Activity<ViolaReminderAttributes>.activities where followed.insert(activity.id).inserted { follow(activity) }
-            for await activity in Activity<ViolaReminderAttributes>.activityUpdates where followed.insert(activity.id).inserted { follow(activity) }
+            for await activity in Activity<ViolaReminderAttributes>.activityUpdates where followed.insert(activity.id).inserted {
+                follow(activity)
+                // The newest card of a reminder is the right one: never two of the same.
+                for old in Activity<ViolaReminderAttributes>.activities where old.id != activity.id && old.attributes.reminder == activity.attributes.reminder {
+                    await old.end(nil, dismissalPolicy: .immediate)
+                }
+            }
         }
     }
 
@@ -30,7 +37,9 @@ enum ViolaReminders {
         Task {
             for await data in Activity<ViolaReminderAttributes>.pushToStartTokenUpdates {
                 let token = hex(data)
-                guard token != UserDefaults.standard.string(forKey: tokenKey) else { continue }
+                let before = UserDefaults.standard.string(forKey: tokenKey)
+                guard token != before else { continue }
+                UserDefaults.standard.set(before, forKey: beforeKey)
                 UserDefaults.standard.set(token, forKey: tokenKey)
                 NotificationCenter.default.post(name: tokenChanged, object: nil)
             }
@@ -67,7 +76,9 @@ enum ViolaReminders {
         guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return [:] }
         if #available(iOS 17.2, *) {
             let token = Activity<ViolaReminderAttributes>.pushToStartToken.map(hex) ?? UserDefaults.standard.string(forKey: tokenKey)
-            return token.map { ["token": $0] } ?? [:]
+            guard let token else { return [:] }
+            // iOS changes the token now and then. The old one tells the server that this is still the same phone.
+            return ["token": token, "before": UserDefaults.standard.string(forKey: beforeKey) ?? ""]
         }
         let number = UserDefaults.standard.string(forKey: numberKey) ?? hex(Data((0..<32).map { _ in UInt8.random(in: 0...255) }))
         UserDefaults.standard.set(number, forKey: numberKey)
