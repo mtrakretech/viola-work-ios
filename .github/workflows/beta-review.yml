@@ -1,0 +1,24 @@
+# Gives an uploaded build to the external testers and sends it to Apple's beta review. Only by hand, only when the owner asked.
+#   gh workflow run beta-review.yml -f build=24
+name: Send a build to beta review
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build number that is already in TestFlight
+        required: true
+permissions:
+  contents: read
+concurrency: beta-review
+jobs:
+  send:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/submit_review.mjs "$BUILD"
+        env:
+          BUILD: ${{ inputs.build }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

@@ -24,11 +24,11 @@ async function reach(url, options) {
   }
 }
 
-export async function apple(path, data) {
+export async function apple(path, data, method = data ? 'POST' : 'GET') {
   const response = await reach(`https://api.appstoreconnect.apple.com/v1/${path}`, {
-    method: data ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' }, body: data && JSON.stringify({ data }),
+    method, headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' }, body: data && JSON.stringify({ data }),
   });
-  const answer = await response.json();
+  const answer = response.status === 204 ? {} : await response.json();
   if (!response.ok) throw new Error(`Apple refused ${path.split('?')[0]}: ${(answer.errors ?? []).map(error => `${error.status} ${error.title}: ${error.detail}`).join('; ')}`);
   return answer.data;
 }
