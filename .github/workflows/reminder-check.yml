@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [macos-15, macos-15-intel, macos-26-intel]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 80
     steps:
@@ -54,8 +54,10 @@ jobs:
           xcrun simctl list devices available | grep -E "iPhone (1[67]|SE)" || true
           UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[67] Pro \(" | tail -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          TEST_RUNNER_SHOTS_DIR=$RUNNER_TEMP/shots xcodebuild test -workspace App.xcworkspace -scheme ReminderShots -configuration Debug \
-            -destination "id=$UDID" -derivedDataPath $RUNNER_TEMP/dd > $RUNNER_TEMP/test.log 2>&1 \
+          # A slow Mac sometimes does not find its Simulator the first time.
+          shots() { TEST_RUNNER_SHOTS_DIR=$RUNNER_TEMP/shots xcodebuild test -workspace App.xcworkspace -scheme ReminderShots -configuration Debug \
+            -destination "id=$UDID" -destination-timeout 180 -derivedDataPath $RUNNER_TEMP/dd > $RUNNER_TEMP/test.log 2>&1; }
+          shots || { grep -E "error:|failed" $RUNNER_TEMP/test.log | sort -u | head -20; sleep 30; shots; } \
             || { grep -E "error:|failed" $RUNNER_TEMP/test.log | sort -u | head -40; tail -20 $RUNNER_TEMP/test.log; exit 1; }
           ls -la $RUNNER_TEMP/shots
       - uses: actions/upload-artifact@v4

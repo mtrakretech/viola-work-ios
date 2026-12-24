@@ -55,7 +55,9 @@
   // the tapped reminder waits in violaReminders.opened until the page has taken it.
   var reminders = {
     opened: null,
-    token: async function () { return (await P().ViolaReminders.token()).token; },
+    token: async function () { return (await P().ViolaReminders.phone()).token; },
+    phone: function () { return P().ViolaReminders.phone(); },
+    start: function (items) { return P().ViolaReminders.start({ items: items }); },
     keep: function (ids) { return P().ViolaReminders.keep({ ids: ids }); }
   };
   Object.defineProperty(window, 'violaReminders', { configurable: true, get: function () { return P().ViolaReminders ? reminders : undefined; } });

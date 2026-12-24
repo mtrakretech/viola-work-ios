@@ -12,11 +12,14 @@ struct ViolaReminderAttributes: ActivityAttributes {
         var by: String         // empty when the person set it for themselves
         var others: Int        // how many colleagues have the same reminder
         var late: Bool
+        var more: Int?         // on the next reminder's card only: how many more there are today than iOS can show
     }
 
     var ticket: String         // proves to the server which activity this phone answers for
     var reminder: String       // r12 (calendar reminder) or t5 (task reminder)
     var logo: String           // small WebP on black, base64: a Live Activity has no network access
+
+    var colors: String?        // the client's gradient: "from,to,text,accent for the black island", hex
 
     /// The server's number for this activity.
     var id: String { String(ticket.prefix { $0 != "." }) }
