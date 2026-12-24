@@ -2,14 +2,22 @@ name: Launch screen check (simulator screenshots)
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub Mac to use (macos-26 when macos-15 has no free machines)
+        default: macos-15
 
 permissions:
   contents: write
 
 jobs:
   check:
-    runs-on: macos-15
-    timeout-minutes: 40
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app, photos]   # side by side, so one never holds back the other
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +35,7 @@ jobs:
           npx cap sync ios
           bash scripts/apply_launch.sh
           /usr/libexec/PlistBuddy -c "Add :UIUserInterfaceStyle string Dark" ios/App/App/Info.plist
+          sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [^;]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g" ios/App/App.xcodeproj/project.pbxproj
           gem list -i xcodeproj || sudo gem install xcodeproj --no-document
           ruby scripts/patch_ios.rb
       - name: Show launch screen files
@@ -34,6 +43,7 @@ jobs:
           ls -la ios/App/App/Base.lproj ios/App/App/Assets.xcassets ios/App/App/Assets.xcassets/*.imageset
           grep -n "UILaunch" ios/App/App/Info.plist || true
       - name: Build for simulator
+        if: matrix.part == 'app'
         run: |
           cd ios/App
           xcodebuild -workspace App.xcworkspace -scheme App -configuration Debug \
@@ -44,12 +54,54 @@ jobs:
           APPDIR=$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app
           xcrun --sdk iphonesimulator assetutil --info $APPDIR/Assets.car | grep -i '"Name" : "SplashLogo"' \
             && echo "SplashLogo compiled OK" || { echo "SplashLogo MISSING from Assets.car"; exit 1; }
+      - name: Photo library check (choose, cancel, pull down)
+        if: matrix.part == 'photos'
+        timeout-minutes: 50
+        run: |
+          ruby scripts/picker_check/add_target.rb
+          mkdir -p shots
+          UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone 1[67]( Pro)? \(" | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $UDID || true; xcrun simctl bootstatus $UDID -b
+          # One HEIC photo and one video, next to the Simulator's own photos.
+          sips -s format heic -Z 3000 viola-logo.png --out $RUNNER_TEMP/test.heic
+          # Stop only after the recording has started: an earlier stop signal is lost and the job hangs.
+          xcrun simctl io $UDID recordVideo --codec h264 --force $RUNNER_TEMP/test.mp4 2> $RUNNER_TEMP/rec.log & REC=$!
+          for i in $(seq 1 180); do grep -q "Recording started" $RUNNER_TEMP/rec.log && break; sleep 1; done
+          sleep 5
+          for i in $(seq 1 30); do kill -INT $REC 2>/dev/null || break; sleep 2; done
+          kill -9 $REC 2>/dev/null || true; wait $REC || true
+          cat $RUNNER_TEMP/rec.log; ls -l $RUNNER_TEMP/test.mp4; [ -s $RUNNER_TEMP/test.mp4 ]
+          xcrun simctl addmedia $UDID $RUNNER_TEMP/test.mp4 $RUNNER_TEMP/test.heic
+          cd ios/App
+          TEST_RUNNER_SHOTS_DIR=$GITHUB_WORKSPACE/shots xcodebuild test -workspace App.xcworkspace -scheme PickerCheck -configuration Debug \
+            -destination "id=$UDID" -derivedDataPath $RUNNER_TEMP/dd-picker CODE_SIGNING_ALLOWED=NO > $GITHUB_WORKSPACE/shots/picker-test.log 2>&1 \
+            || { grep -E "error:|PICKER_RESULT|failed" $GITHUB_WORKSPACE/shots/picker-test.log | cut -c1-600 | sort -u | head -40; exit 1; }
+          grep -E "PICKER_RESULT|Test Case.*(passed|failed)" $GITHUB_WORKSPACE/shots/picker-test.log
+      - name: Refresh rate check (120 Hz key in the app, WebKit's 60 fps limit off)
+        if: matrix.part == 'app'
+        run: |
+          APP=$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' "$APP/Info.plist")" = true ]
+          UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone " | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot $UDID || true; xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID "$APP"
+          xcrun simctl launch $UDID com.violakrd.workspace
+          for i in $(seq 1 15); do
+            sleep 2
+            LINE=$(xcrun simctl spawn $UDID log show --last 3m --style compact --predicate 'eventMessage CONTAINS "viola-refresh:"' | grep 'viola-refresh: ' | tail -1 || true)
+            [ -n "$LINE" ] && break
+          done
+          echo "$LINE"
+          xcrun simctl spawn $UDID launchctl list | grep com.violakrd.workspace   # still running
+          xcrun simctl shutdown $UDID
+          echo "$LINE" | grep -q 'limit is OFF'
       - name: Screenshot launch screen on several devices
+        if: matrix.part == 'app'
         run: |
           APP=$(ls -d $RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app)
           mkdir -p shots
-          for NAME in "iPhone SE (3rd generation)" "iPhone 16" "iPhone 16 Pro Max"; do
-            UDID=$(xcrun simctl list devices available | grep -F "$NAME (" | head -1 | grep -oE '[0-9A-F-]{36}')
+          for NAME in "iPhone SE (3rd generation)" "iPhone 16" "iPhone 16 Pro Max" "iPhone 17" "iPhone 17 Pro Max"; do
+            UDID=$(xcrun simctl list devices available | grep -F "$NAME (" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
             [ -z "$UDID" ] && { echo "no $NAME"; continue; }
             xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
             xcrun simctl install $UDID "$APP"
@@ -65,9 +117,10 @@ jobs:
           done
           ls shots
       - name: Sound sync check (app downloads the active sound into Library/Sounds)
+        if: matrix.part == 'app'
         run: |
           APP=$(ls -d $RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app)
-          UDID=$(xcrun simctl list devices available | grep -F "iPhone 16 (" | head -1 | grep -oE '[0-9A-F-]{36}')
+          UDID=$(xcrun simctl list devices available | grep -E "^ +iPhone " | head -1 | grep -oE '[0-9A-F-]{36}')
           xcrun simctl boot $UDID || true; xcrun simctl bootstatus $UDID -b
           xcrun simctl install $UDID "$APP"
           echo "bundled sounds:"; ls "$APP" | grep -iE '\.(wav|caf|aiff)$'
@@ -88,10 +141,12 @@ jobs:
           fi
           afinfo "$DATA/Library/Sounds/$FILE" | grep -E "File type|Data format|duration" | tee -a shots/sound-sync.txt
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: launch-shots
+          name: launch-shots-${{ matrix.part }}
           path: shots
       - name: Publish screenshots to branch launch-shots
+        if: matrix.part == 'app'
         run: |
           cd shots
           git init -q && git checkout -q -b launch-shots
