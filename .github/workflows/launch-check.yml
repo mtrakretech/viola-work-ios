@@ -56,6 +56,7 @@ jobs:
             && echo "SplashLogo compiled OK" || { echo "SplashLogo MISSING from Assets.car"; exit 1; }
       - name: Photo library check (choose, cancel, pull down)
         if: matrix.part == 'photos'
+        timeout-minutes: 50
         run: |
           ruby scripts/picker_check/add_target.rb
           mkdir -p shots
@@ -63,8 +64,13 @@ jobs:
           xcrun simctl boot $UDID || true; xcrun simctl bootstatus $UDID -b
           # One HEIC photo and one video, next to the Simulator's own photos.
           sips -s format heic -Z 3000 viola-logo.png --out $RUNNER_TEMP/test.heic
-          xcrun simctl io $UDID recordVideo --codec h264 --force $RUNNER_TEMP/test.mp4 & REC=$!
-          sleep 8; kill -INT $REC; wait $REC || true
+          # Stop only after the recording has started: an earlier stop signal is lost and the job hangs.
+          xcrun simctl io $UDID recordVideo --codec h264 --force $RUNNER_TEMP/test.mp4 2> $RUNNER_TEMP/rec.log & REC=$!
+          for i in $(seq 1 180); do grep -q "Recording started" $RUNNER_TEMP/rec.log && break; sleep 1; done
+          sleep 5
+          for i in $(seq 1 30); do kill -INT $REC 2>/dev/null || break; sleep 2; done
+          kill -9 $REC 2>/dev/null || true; wait $REC || true
+          cat $RUNNER_TEMP/rec.log; ls -l $RUNNER_TEMP/test.mp4; [ -s $RUNNER_TEMP/test.mp4 ]
           xcrun simctl addmedia $UDID $RUNNER_TEMP/test.mp4 $RUNNER_TEMP/test.heic
           cd ios/App
           TEST_RUNNER_SHOTS_DIR=$GITHUB_WORKSPACE/shots xcodebuild test -workspace App.xcworkspace -scheme PickerCheck -configuration Debug \
