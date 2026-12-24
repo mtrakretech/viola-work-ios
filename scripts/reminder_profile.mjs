@@ -15,8 +15,23 @@ const now = Math.floor(Date.now() / 1000);
 const unsigned = `${part({ alg: 'ES256', kid: ASC_KEY_ID, typ: 'JWT' })}.${part({ iss: ASC_ISSUER_ID, iat: now, exp: now + 600, aud: 'appstoreconnect-v1' })}`;
 const token = `${unsigned}.${sign('sha256', Buffer.from(unsigned), { key: createPrivateKey(ASC_KEY_P8), dsaEncoding: 'ieee-p1363' }).toString('base64url')}`;
 
+// GitHub's Macs sometimes cannot reach Apple at once. Something is created again only when the first try never got there.
+const NEVER_ARRIVED = ['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH'];
+async function reach(url, options) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await fetch(url, options);
+    } catch (error) {
+      const safe = options.method === 'GET' || NEVER_ARRIVED.includes(error.cause?.code);
+      if (!safe || attempt === 8) throw error;
+      console.log(`Apple could not be reached (${error.cause?.code ?? error.message}), trying again (${attempt})`);
+      await new Promise(done => setTimeout(done, attempt * 2000));
+    }
+  }
+}
+
 async function apple(path, data) {
-  const response = await fetch(`https://api.appstoreconnect.apple.com/v1/${path}`, {
+  const response = await reach(`https://api.appstoreconnect.apple.com/v1/${path}`, {
     method: data ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: data && JSON.stringify({ data }),
   });
   const answer = await response.json();
