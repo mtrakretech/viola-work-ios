@@ -6,6 +6,11 @@ on:
   pull_request:
     paths: ["native/**", "scripts/**", ".github/workflows/**"]
 
+# Macs are scarce: only the newest version is checked.
+concurrency:
+  group: reminder-check-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     # Intel Macs are slow but free; the fast ones often have a long queue. One pass is enough.

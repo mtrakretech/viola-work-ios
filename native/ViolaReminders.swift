@@ -10,6 +10,7 @@ enum ViolaReminders {
     static let tokenChanged = Notification.Name("violaReminderToken")
     private static let tokenKey = "viola-reminder-start-token"
     private static let beforeKey = "viola-reminder-start-token-before"
+    private static let savedKey = "viola-reminder-tokens-saved"
     private static let numberKey = "viola-reminder-phone-number"
     private static let ticketURL = URL(string: "https://workspace.violakrd.com/clients-calendar/workspace/live-activities/ticket")!
     private static var watching = false
@@ -49,25 +50,45 @@ enum ViolaReminders {
     @available(iOS 16.2, *)
     private static func follow(_ activity: Activity<ViolaReminderAttributes>) {
         Task {
-            for await data in activity.pushTokenUpdates { await send(ticket: activity.attributes.ticket, token: hex(data)) }
+            for await data in activity.pushTokenUpdates { await handOver(activity, hex(data)) }
         }
     }
 
+    /// The server woke the app silently because it knows a card but not its token (WakeIPhones.php).
+    static func handOverAll() async {
+        guard #available(iOS 16.2, *) else { return }
+        for activity in Activity<ViolaReminderAttributes>.activities {
+            if let token = activity.pushToken { await handOver(activity, hex(token)) }
+        }
+    }
+
+    @available(iOS 16.2, *)
+    private static func handOver(_ activity: Activity<ViolaReminderAttributes>, _ token: String) async {
+        var saved = UserDefaults.standard.dictionary(forKey: savedKey) as? [String: String] ?? [:]
+        guard saved[activity.id] != token, await send(ticket: activity.attributes.ticket, token: token) else { return }
+        let current = Set(Activity<ViolaReminderAttributes>.activities.map(\.id))
+        saved = (UserDefaults.standard.dictionary(forKey: savedKey) as? [String: String] ?? [:]).filter { current.contains($0.key) }
+        saved[activity.id] = token
+        UserDefaults.standard.set(saved, forKey: savedKey)
+    }
+
     /// Nobody may be signed in while iOS wakes the app, so the ticket from the start push is the proof.
-    private static func send(ticket: String, token: String) async {
+    private static func send(ticket: String, token: String) async -> Bool {
         var request = URLRequest(url: ticketURL, timeoutInterval: 15)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.httpBody = try? JSONEncoder().encode(["ticket": ticket, "token": token])
         let time = await MainActor.run { UIApplication.shared.beginBackgroundTask(withName: "Reminder token") }
+        var done = false
         for wait in [0, 2, 5] as [UInt64] {
             try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
             guard let (_, response) = try? await URLSession.shared.data(for: request) else { continue }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status < 500 && status != 429 { break }   // saved, or this activity is already over
+            if status < 500 && status != 429 { done = status == 200 || status == 404; break }   // saved, or this activity is already over
         }
         await MainActor.run { UIApplication.shared.endBackgroundTask(time) }
+        return done
     }
 
     /// What the server needs to know about this iPhone. Empty when it cannot show reminders or the person switched
