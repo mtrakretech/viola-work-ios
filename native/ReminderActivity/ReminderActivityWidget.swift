@@ -62,18 +62,22 @@ private struct Logo: View {
     let size: CGFloat
 
     var body: some View {
-        if let logo = reminder.logo {
-            Image(uiImage: logo).resizable().scaledToFit().frame(width: size, height: size)
-                .background(.black)   // the logo was made for black
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
-                .accessibilityLabel(reminder.state.name)
-        } else {
-            Text(String(reminder.state.name.prefix(1)).uppercased())
-                .font(.system(size: size * 0.55, weight: .bold)).foregroundStyle(reminder.palette.accent)
-                .frame(width: size, height: size)
-                .background(.black, in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
-                .accessibilityLabel(reminder.state.name)
+        let tile = RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+        ZStack {
+            tile.fill(Color.white.opacity(0.10))
+            if let logo = reminder.logo {
+                // Screen keeps the glass visible through the push image's black background.
+                Image(uiImage: logo).resizable().scaledToFit()
+                    .frame(width: size * 0.65, height: size * 0.65)
+                    .blendMode(.screen)
+            } else {
+                Text(String(reminder.state.name.prefix(1)).uppercased())
+                    .font(.system(size: size * 0.55, weight: .bold)).foregroundStyle(reminder.palette.accent)
+            }
         }
+        .frame(width: size, height: size)
+        .overlay(tile.strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5))
+        .accessibilityLabel(reminder.state.name)
     }
 }
 
