@@ -6,6 +6,7 @@ app_dir = 'ios/App/App'
 FileUtils.cp('native/MainViewController.swift', app_dir)
 FileUtils.cp('native/ViolaMediaPlugin.swift', app_dir)
 FileUtils.cp('native/ViolaReminders.swift', app_dir)
+FileUtils.cp('native/ViolaStories.swift', app_dir)
 FileUtils.cp('native/ReminderActivity/ViolaReminderAttributes.swift', app_dir)
 FileUtils.cp('native/App.entitlements', app_dir)
 FileUtils.cp('native/m4.wav', app_dir)   # custom notification sound (push "sound": "m4.wav")
@@ -15,7 +16,7 @@ js = File.read('native/bridge.js')
 abort 'bridge.js contains a raw-string terminator' if js.include?('"""#')
 File.write("#{app_dir}/BridgeScript.swift", "// Generated from native/bridge.js\nlet violaBridgeJS = #\"\"\"\n#{js}\n\"\"\"#\n")
 
-sources = %w[MainViewController.swift BridgeScript.swift ViolaMediaPlugin.swift ViolaReminders.swift ViolaReminderAttributes.swift]
+sources = %w[MainViewController.swift BridgeScript.swift ViolaMediaPlugin.swift ViolaReminders.swift ViolaStories.swift ViolaReminderAttributes.swift]
 project = Xcodeproj::Project.open('ios/App/App.xcodeproj')
 target = project.targets.find { |t| t.name == 'App' }
 group = project.main_group['App']

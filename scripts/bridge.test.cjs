@@ -135,3 +135,19 @@ test('a tapped reminder waits for the page, and other addresses are ignored', as
   assert.deepEqual(heard, ['viola-reminder-open']);
   assert.equal(load(undefined).window.violaReminders, undefined);
 });
+
+test('a story the app fetched while it was closed arrives whole, and a missing one is null', async () => {
+  const bytes = Buffer.alloc(5 * 1024 * 1024 + 7, 'viola'); let cleared = 0;
+  const { window } = load(undefined, undefined, { ViolaStories: {
+    find: async ({ path }) => path === 'stories/1/media' ? { size: bytes.length, type: 'video/mp4' } : { size: 0, type: '' },
+    read: async ({ offset, length }) => ({ data: bytes.subarray(offset, offset + length).toString('base64') }),
+    clear: async () => { cleared++; },
+  } });
+  const story = await window.violaStory('stories/1/media');
+  assert.equal(story.type, 'video/mp4');
+  assert.ok(Buffer.from(await story.arrayBuffer()).equals(bytes));
+  assert.equal(await window.violaStory('stories/2/media'), null);
+  window.violaForgetStories();
+  assert.equal(cleared, 1);
+  assert.equal(load().window.violaStory, undefined);
+});

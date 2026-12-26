@@ -48,6 +48,21 @@
   }
   Object.defineProperty(window, 'violaPickMedia', { configurable: true, get: function () { return P().ViolaMedia ? pickMedia : undefined; } });
 
+  // ---------- Stories the app fetched while it was closed (native/ViolaStories.swift) ----------
+  // violaStory('stories/12/media') resolves to a Blob, or null when this iPhone does not have it.
+  async function readStory(path) {
+    var stories = P().ViolaStories, found = await stories.find({ path: path }), parts = [], at = 0;
+    if (!found.size) return null;
+    while (at < found.size) {
+      var bytes = fromB64url((await stories.read({ path: path, offset: at, length: PART })).data || '');
+      if (!bytes.length) return null;
+      parts.push(bytes); at += bytes.length;
+    }
+    return new Blob(parts, { type: found.type });
+  }
+  Object.defineProperty(window, 'violaStory', { configurable: true, get: function () { return P().ViolaStories ? readStory : undefined; } });
+  window.violaForgetStories = function () { if (P().ViolaStories) P().ViolaStories.clear().catch(function () {}); };
+
   // ---------- Reminders in the Dynamic Island and on the Lock Screen ----------
   // violaReminders.token() gives this iPhone's start token, or nothing when it cannot show them.
   // violaReminders.keep(ids) closes every reminder the server no longer lists.

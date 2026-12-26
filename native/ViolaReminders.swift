@@ -95,16 +95,17 @@ enum ViolaReminders {
     /// Live Activities off for Viola. "local" (before iOS 17.2) comes with a made-up number instead of a push token.
     static func phone() -> [String: Any] {
         guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return [:] }
+        // The page passes these on: a card the person swiped away is started again, because reminders stay until they are done.
+        let shown = Activity<ViolaReminderAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }.map { $0.attributes.id }
         if #available(iOS 17.2, *) {
             let token = Activity<ViolaReminderAttributes>.pushToStartToken.map(hex) ?? UserDefaults.standard.string(forKey: tokenKey)
             guard let token else { return [:] }
             // iOS changes the token now and then. The old one tells the server that this is still the same phone.
-            return ["token": token, "before": UserDefaults.standard.string(forKey: beforeKey) ?? ""]
+            return ["token": token, "before": UserDefaults.standard.string(forKey: beforeKey) ?? "", "shown": shown]
         }
         let number = UserDefaults.standard.string(forKey: numberKey) ?? hex(Data((0..<32).map { _ in UInt8.random(in: 0...255) }))
         UserDefaults.standard.set(number, forKey: numberKey)
-        let shown = Activity<ViolaReminderAttributes>.activities.filter { $0.activityState == .active || $0.activityState == .stale }
-        return ["token": number, "local": true, "shown": shown.map { $0.attributes.id }]
+        return ["token": number, "local": true, "shown": shown]
     }
 
     @available(iOS 16.2, *)
@@ -114,7 +115,7 @@ enum ViolaReminders {
         let score: Double
     }
 
-    /// Before iOS 17.2: starts these while the app is open. One that iOS refuses is offered again the next time.
+    /// Starts these while the app is open: all of them before iOS 17.2, later only those that were swiped away. One that iOS refuses is offered again the next time.
     static func start(_ items: [Any]) {
         guard #available(iOS 16.2, *), let data = try? JSONSerialization.data(withJSONObject: items), let list = try? JSONDecoder().decode([Item].self, from: data) else { return }
         for item in list {

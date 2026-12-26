@@ -98,6 +98,7 @@ class MainViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(ViolaMediaPlugin())   // photo library, see native/bridge.js
         bridge?.registerPluginInstance(ViolaRemindersPlugin())   // Dynamic Island and Lock Screen reminders
+        bridge?.registerPluginInstance(ViolaStoriesPlugin())   // stories fetched while the app was closed
         guard let webView = webView else { return }
         addBridge(to: webView.configuration.userContentController)
         webView.allowsBackForwardNavigationGestures = true
@@ -120,9 +121,14 @@ extension AppDelegate {
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
     }
-    /// A silent push: hand over the tokens of the reminder cards. iOS gives new ones a moment later, so look twice.
+    /// A silent push. With a ticket: new stories to download. Without: hand over the tokens of the reminder cards. iOS gives new ones a moment later, so look twice.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
         Task {
+            if let ticket = userInfo["stories"] as? String {
+                await ViolaStories.shared.fetch(ticket: ticket)
+                completionHandler(.newData)
+                return
+            }
             await ViolaReminders.handOverAll()
             try? await Task.sleep(nanoseconds: 6_000_000_000)
             await ViolaReminders.handOverAll()
