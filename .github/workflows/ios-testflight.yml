@@ -12,12 +12,31 @@ on:
       runner:
         description: GitHub Mac to use (macos-26-intel when macos-26 has no free machines)
         default: macos-26
+      check:
+        description: Only look at the state of this build number, and build nothing
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  state:
+    if: inputs.check != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/build_state.mjs "$CHECK"
+        env:
+          CHECK: ${{ inputs.check }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+
   build:
+    if: inputs.check == ''
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     steps:
