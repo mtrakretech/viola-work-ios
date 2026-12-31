@@ -5,7 +5,7 @@ import { apple } from './apple_api.mjs';
 
 const APP = '6838056416';
 const number = process.argv[2];
-const WHATS_NEW = 'Reminders of the day on the Lock Screen and in the Dynamic Island, photo library in Stories, smoother scrolling and small fixes.';
+const WHATS_NEW = 'Chats: the team in one chat and a group for every client, with photos, files, voice messages, places and checklists. Viola AI now opens from the top of the chats.';
 
 const [build] = await apple(`builds?filter[app]=${APP}&filter[version]=${number}&limit=1`);
 if (build?.attributes.processingState !== 'VALID') throw new Error(`Build ${number} is not ready: ${build?.attributes.processingState ?? 'not found'}`);
